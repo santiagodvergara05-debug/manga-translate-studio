@@ -69,7 +69,6 @@ class ProjectResetController:
             (hasattr(mw, "file_list") and mw.file_list.count() > 0)
             or getattr(mw, "current_img_path", None)
             or getattr(mw, "image_sessions", {})
-            or (translator and getattr(translator, "loaded_script_path", None))
             or (translator and getattr(translator, "path_dialogues_map", {}))
             or (translator and getattr(translator, "page_bubbles_data", {}))
             or getattr(mw, "_request_status", "Ready") != "Ready"
@@ -95,7 +94,7 @@ class ProjectResetController:
 
         # Decouple active path before resetting UI to avoid signal recursion
         mw.current_img_path = None
-
+        mw.current_project_dir = None
         # Stop the batch/request timer before hiding the translator status;
         # otherwise a later timer tick can make the stale status visible again.
         elapsed_timer = getattr(mw, "elapsed_timer", None)
@@ -152,10 +151,11 @@ class ProjectResetController:
 
         # Reset translation workspace data and dialogue cards
         if translator is not None:
-            translator.loaded_script_path = None
             translator.active_worker = None
             translator.path_dialogues_map.clear()
             translator.page_bubbles_data.clear()
+            if hasattr(translator, "reset_extraction_data"):
+                translator.reset_extraction_data()
             if hasattr(translator, "page_language_pairs"):
                 translator.page_language_pairs.clear()
             if hasattr(translator, "pending_language_pairs"):
@@ -163,15 +163,8 @@ class ProjectResetController:
             if hasattr(translator, "page_token_usage"):
                 translator.page_token_usage.clear()
 
-            if hasattr(translator, "lbl_script_status"):
-                translator.lbl_script_status.setText(tr("common.script_none"))
-
             if hasattr(translator, "populate_bubble_editor"):
                 translator.populate_bubble_editor([])
-
-            # Synchronize two-tier script hierarchy combo boxes
-            if hasattr(translator, "refresh_series_folders"):
-                translator.refresh_series_folders()
 
             if hasattr(translator, "lbl_api_status"):
                 translator.lbl_api_status.clear()
@@ -191,7 +184,10 @@ class ProjectResetController:
             mw.progress_bar.setVisible(False)
 
         if hasattr(mw, "btn_batch"):
-            mw.btn_batch.setText(tr("common.run_batch_translate"))
+            mw.btn_batch.setText(
+                tr("main.run_batch_extraction") if translator and translator.is_extraction_mode
+                else tr("common.run_batch_translate")
+            )
             mw.btn_batch.setEnabled(True)
 
         if hasattr(mw, "btn_cancel_batch"):

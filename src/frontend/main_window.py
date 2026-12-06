@@ -28,7 +28,11 @@ from src.frontend.help_system import HelpSystem
 from src.utils.config import Config
 from src.utils import i18n
 from src.utils.logger import logger
-from src.backend.translator import TranslatorPanel, TranslationScriptEngine
+from src.backend.translator import TranslatorPanel
+from src.backend.translation_script import TranslationScriptEngine
+from src.backend.exporting import build_export_document
+from src.backend.exporting.plain_text import render_plain_text
+from src.frontend.export_dialog import ExportDialog
 from src.backend.ai_client import AIClientManager, MultimodalTranslationWorker
 from src.backend.providers.base_provider import ProviderStatus, TranslationResult
 from src.frontend.project_reset import ProjectResetController
@@ -48,6 +52,7 @@ class PageState(Enum):
     PROCESSING = auto()
     UPDATING = auto()
     READY = auto()
+    EXTRACTED = auto()
     EMPTY = auto()
     SAFETY = auto()
     BUSY = auto()
@@ -95,6 +100,7 @@ class MainWindow(QMainWindow):
 
         # Image sessions & persistent state maps
         self.current_img_path = None
+        self.current_project_dir = None
         self.image_sessions = {}
         self.page_states = {}
 
@@ -293,17 +299,17 @@ class MainWindow(QMainWindow):
         self.btn_cancel_batch.clicked.connect(self.on_cancel_batch_clicked)
 
         # Batch Action 3: Export all audited pages to .TXT
-        self.btn_save_all_txt = QPushButton(tr("main.write_all_to_txt"))
-        self.btn_save_all_txt.setFixedHeight(32)
-        self.btn_save_all_txt.setStyleSheet("background-color: #1e1e28; border: 1px solid #00d2ff; color: #00d2ff; font-weight: bold; font-size: 11px;")
-        self.btn_save_all_txt.setToolTip(tr("main.export_all_reviewed_page_dialogues_into"))
-        self.btn_save_all_txt.clicked.connect(self.on_batch_write_all_to_txt)
+        self.btn_export_text = QPushButton("EXPORTAR TEXTO")
+        self.btn_export_text.setFixedHeight(32)
+        self.btn_export_text.setStyleSheet("background-color: #1e1e28; border: 1px solid #00d2ff; color: #00d2ff; font-weight: bold; font-size: 11px;")
+        self.btn_export_text.setToolTip("Exportar el texto como Manga Cleaner TXT, TXT normal o Word.")
+        self.btn_export_text.clicked.connect(self.on_export_text)
 
         lp_lay.addLayout(header_lay)
         lp_lay.addWidget(self.file_list)
         lp_lay.addWidget(self.btn_batch)
         lp_lay.addWidget(self.btn_cancel_batch)
-        lp_lay.addWidget(self.btn_save_all_txt)
+        lp_lay.addWidget(self.btn_export_text)
 
         # /////////////////////////////////#
         #         CANVAS (VIEWER)          #
@@ -361,7 +367,7 @@ class MainWindow(QMainWindow):
         """
         self.btn_open.setEnabled(not locked)
         self.btn_reset.setEnabled(not locked)
-        self.btn_save_all_txt.setEnabled(not locked)
+        self.btn_export_text.setEnabled(not locked)
         self.chk_all.setEnabled(not locked)
         self.translator_page.set_locked(locked, allow_audit=locked)
         self._update_current_page_audit_lock()
@@ -381,6 +387,8 @@ class MainWindow(QMainWindow):
             return False
         if path == self.current_img_path:
             panel.save_current_page_editor()
+        if panel.is_extraction_mode:
+            return path in getattr(panel, "page_extraction_data", {})
         bubbles = getattr(panel, "page_bubbles_data", {}).get(path, [])
         if any(
             str(item.get("direct") or item.get("final") or "").strip()
@@ -489,16 +497,23 @@ class MainWindow(QMainWindow):
 
         # If nothing is explicitly checked, target pending, error, busy, or unhandled pages
         if not paths:
-            paths = [
-                p for p in all_paths
-                if self.page_states.get(p) in (
-                    PageState.UNMODIFIED, 
-                    PageState.ERROR, 
-                    PageState.BUSY, 
-                    PageState.SAFETY, 
-                    PageState.WAITING
-                )
-            ]
+            if self.translator_page.is_extraction_mode:
+                paths = [
+                    path for path in all_paths
+                    if path not in self.translator_page.page_extraction_data
+                ]
+            else:
+                paths = [
+                    p for p in all_paths
+                    if self.page_states.get(p) in (
+                        PageState.UNMODIFIED,
+                        PageState.EXTRACTED,
+                        PageState.ERROR,
+                        PageState.BUSY,
+                        PageState.SAFETY,
+                        PageState.WAITING,
+                    )
+                ]
             if not paths:
                 QMessageBox.information(
                     self, tr("main.all_pages_completed"),
@@ -582,7 +597,8 @@ class MainWindow(QMainWindow):
 
         estimate_prompt = f"{system_prompt}\n\n{page_prompt}" if system_prompt else page_prompt
         self.translator_page.update_token_estimate(target_path, estimate_prompt)
-        self.translator_page.pending_language_pairs[target_path] = self.translator_page.current_language_pair()
+        if not self.translator_page.is_extraction_mode:
+            self.translator_page.pending_language_pairs[target_path] = self.translator_page.current_language_pair()
 
         self.worker_thread = QThread()
         self.worker = MultimodalTranslationWorker(
@@ -597,6 +613,7 @@ class MainWindow(QMainWindow):
             system_prompt=system_prompt,
             connection_profile_id=api_config["connection_profile_id"],
             request_pacing=api_config["request_pacing"],
+            response_mode=self.translator_page.response_mode,
         )
         self.worker.moveToThread(self.worker_thread)
         self.worker_thread.started.connect(self.worker.run)
@@ -631,7 +648,18 @@ class MainWindow(QMainWindow):
         if path == self.current_img_path:
             self.translator_page.show_token_usage(usage)
 
-        if status == ProviderStatus.SUCCESS:
+        if self.translator_page.is_extraction_mode and status in (
+            ProviderStatus.SUCCESS, ProviderStatus.EMPTY
+        ):
+            self.translator_page.store_extraction_result(path, result)
+            self.page_states[path] = PageState.EXTRACTED
+            self.file_list.update_item_state(
+                path,
+                "ready",
+                tr("translator.extraction_page_processed", count=len(result.bubbles)),
+            )
+
+        elif status == ProviderStatus.SUCCESS:
             self.translator_page.page_language_pairs[path] = (
                 request_language_pair or self.translator_page.current_language_pair()
             )
@@ -779,7 +807,10 @@ class MainWindow(QMainWindow):
         )
         self.progress_bar.setVisible(False)
         self.btn_batch.setEnabled(True)
-        self.btn_batch.setText(tr("common.run_batch_translate"))
+        self.btn_batch.setText(
+            tr("main.run_batch_extraction") if self.translator_page.is_extraction_mode
+            else tr("common.run_batch_translate")
+        )
         self.btn_cancel_batch.setEnabled(False)
 
         # Unlock UI controls completely
@@ -826,9 +857,9 @@ class MainWindow(QMainWindow):
 
         if not self.failed_batch_tasks and not pending and not self.stop_requested:
             QMessageBox.information(
-                self, 
+                self,
                 tr("main.batch_complete"),
-                tr("main.all_pages_successful_count_total_batch", successful_count=successful_count, total_batch_tasks=self.total_batch_tasks)
+                f"{tr('main.all_pages_completed')} ({successful_count}/{self.total_batch_tasks})",
             )
             return
 
@@ -864,33 +895,106 @@ class MainWindow(QMainWindow):
         box.exec()
 
     # --- SCRIPT EXPORT AND PERSISTENCE ---
-    def on_batch_write_all_to_txt(self):
-        """Flushes active dialogues across all project pages into the target .txt script."""
+    def on_export_text(self):
+        """Open the format chooser and export the current in-memory page text."""
         self.translator_page.save_current_page_editor()
-
         paths = self.translator_page._get_all_project_paths()
         if not paths:
             QMessageBox.warning(self, tr("common.notice"), tr("main.no_images_loaded_in_the_project"))
             return
 
+        document = build_export_document(
+            paths,
+            self.translator_page.page_bubbles_data,
+            self.translator_page.path_dialogues_map,
+            self.translator_page.page_extraction_data,
+            extraction_only=self.translator_page.is_extraction_mode,
+        )
+        has_translations = any(page["translations"] for page in document["pages"])
+        has_originals = any(page["originals"] for page in document["pages"])
+        if not has_translations and not has_originals:
+            QMessageBox.warning(self, tr("common.notice"), "No hay textos extraídos o traducciones para exportar.")
+            return
+
+        dialog = ExportDialog(
+            has_translations=has_translations,
+            project_defaults=self.translator_page.get_project_export_defaults(paths),
+            export_directory=self.translator_page.translations_root,
+            extraction_mode=self.translator_page.is_extraction_mode,
+            parent=self,
+        )
+        if dialog.exec() != QDialog.Accepted:
+            return
+        options = dialog.get_options()
+
+        if options["format"] == "pdf":
+            return
+        output_path = options["output_path"]
+        self.translator_page.remember_export_directory(options["export_directory"])
+        if os.path.exists(output_path):
+            answer = QMessageBox.question(
+                self,
+                "Confirmar reemplazo",
+                f"El archivo ya existe:\n{output_path}\n\n¿Quieres reemplazarlo?",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if answer != QMessageBox.Yes:
+                return
+        if options["format"] == "manga_cleaner":
+            self._export_manga_cleaner_script(
+                paths, options["series_title"], options["chapter"], output_path
+            )
+            return
+
+        try:
+            if options["format"] == "docx":
+                from src.backend.exporting.word import write_docx
+                write_docx(
+                    output_path,
+                    document,
+                    options["content_mode"],
+                    options["include_subtext"],
+                    options["include_sfx_meaning"],
+                )
+            else:
+                text = render_plain_text(
+                    document,
+                    options["content_mode"],
+                    options["include_subtext"],
+                    options["include_sfx_meaning"],
+                )
+                with open(output_path, "w", encoding="utf-8-sig", newline="\n") as file:
+                    file.write(text)
+            QMessageBox.information(self, "Exportación completada", f"Se guardó el archivo:\n{output_path}")
+        except ImportError as error:
+            QMessageBox.critical(
+                self,
+                "Falta la dependencia de Word",
+                "No se pudo crear el DOCX. Activa el venv y ejecuta:\n"
+                "python -m pip install python-docx==1.2.0 lxml==6.2.1\n\n"
+                f"{error}",
+            )
+        except Exception as error:
+            QMessageBox.critical(self, "Error al exportar", str(error))
+
+    def _export_manga_cleaner_script(self, paths, series_title, chapter, output_path):
+        """Create a Manga Cleaner script at the selected destination."""
         if not self.translator_page.path_dialogues_map:
             QMessageBox.warning(self, tr("common.notice"), tr("main.there_are_no_translated_or_reviewed"))
             return
 
-        # Prompt template generation if no script file is currently bound
-        if not self.translator_page.loaded_script_path:
-            self.translator_page.on_generate_template()
-            if not self.translator_page.loaded_script_path:
-                return
-
         try:
+            template = TranslationScriptEngine.generate_template(
+                paths, series_title=series_title, chapter_num=chapter
+            )
+            with open(output_path, "w", encoding="utf-8") as file:
+                file.write(template)
             TranslationScriptEngine.sync_full_script_file(
-                self.translator_page.loaded_script_path, 
+                output_path,
                 paths, 
                 self.translator_page.path_dialogues_map
             )
-            self.translator_page.lbl_script_status.setText(tr("main.saved_basename", basename=os.path.basename(self.translator_page.loaded_script_path)))
-            self.translator_page.refresh_scripts_for_selected_series()
             
             for p in self.translator_page.path_dialogues_map.keys():
                 self.page_states[p] = PageState.SCRIPT_SYNCED
@@ -900,8 +1004,8 @@ class MainWindow(QMainWindow):
 
             QMessageBox.information(
                 self, 
-                tr("main.script_synchronized"),
-                tr("main.all_dialogues_were_successfully_written", loaded_script_path=self.translator_page.loaded_script_path)
+                "Exportación completada",
+                f"Se guardó el guion de Manga Cleaner en:\n{output_path}"
             )
         except Exception as e:
             QMessageBox.critical(self, tr("main.save_error"), tr("main.could_not_write_script_file_e", e=e))
@@ -911,6 +1015,7 @@ class MainWindow(QMainWindow):
         """Opens directory picker and initializes project assets."""
         p = QFileDialog.getExistingDirectory(self, tr("main.select_folder"))
         if p:
+            self.current_project_dir = p
             self.image_sessions.clear()
             self.page_states.clear()
             self.file_list.clear()
@@ -919,6 +1024,7 @@ class MainWindow(QMainWindow):
             self.translator_page.page_token_usage.clear()
             self.translator_page.page_language_pairs.clear()
             self.translator_page.pending_language_pairs.clear()
+            self.translator_page.reset_extraction_data()
             self.current_img_path = None
 
             natural_key = lambda name: [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", name)]
@@ -929,7 +1035,6 @@ class MainWindow(QMainWindow):
                     self.file_list.add_file(full_path)
 
             self.translator_page.populate_bubble_editor([])
-            self.translator_page.refresh_series_folders()
 
     def mark_current_modified(self):
         """Marks active page as modified when user manually changes dialogues."""

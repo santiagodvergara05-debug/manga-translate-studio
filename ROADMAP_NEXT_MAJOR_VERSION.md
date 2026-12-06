@@ -5,7 +5,7 @@ This document is an implementation guide for the next major release of Manga Tra
 ## Goals
 
 1. Let users request an English equivalent for comic sound effects when the source language uses Asian scripts, while retaining the existing SFX extraction and target-language localization behavior.
-2. Add a separate **text extraction only** workflow that transcribes selected comic text into a dedicated JSON artifact without asking the model to translate it.
+2. Add a separate **text extraction only** workflow that asks the model for a compact JSON transcription response without asking it to translate.
 3. Review and update `TECHNICAL_AUDIT_1.6.0.md` for the new implementation before building the next executable.
 
 ## 1. Optional English SFX equivalent
@@ -40,28 +40,29 @@ This document is an implementation guide for the next major release of Manga Tra
 
 Add a mode that transcribes comic text and does not translate it. This mode must be a distinct workflow from the current translation workflow, which generates target-language text and supports the Manga Cleaner `.TXT` script integration.
 
+### Product decision — 2026-12-04
+
+The JSON is the AI request/response contract only. Do not create a project JSON file, file import flow, or project persistence for extraction results. The app normalizes the model response into the existing per-page editor state in memory. Keep the existing Manga Cleaner `.TXT` translation workflow separate. Future export work may add plain text, DOCX, and possibly PDF through a user-facing Save flow; those are output formats, not AI response schemas.
+
 The extraction-only workflow must:
 
 - Extract speech bubbles and narration/caption text, plus SFX/onomatopoeia when enabled.
 - Allow users to disable SFX extraction. Disabled entity categories must be explicitly excluded from both the prompt and the expected output.
 - Preserve exact source text in reading order and identify each entity's category (`bubble`, `narration`, or `sfx`). Review whether the existing `outside` category should be offered in this mode; do not silently change the stated required scope.
-- Write extraction results to a dedicated, documented JSON file format. Do not overwrite, reinterpret, or silently convert existing translation `.TXT` scripts or translation data.
-- Accept and validate that extraction-only JSON on import, with clear errors for malformed JSON, unsupported schema versions, missing required fields, or invalid entity types.
+- Request a compact, documented JSON response from the model and validate its entities before displaying them. This JSON is transient and is not imported or saved as a project artifact.
 - Keep translation-specific fields such as target language, variants, subtext, and translated `direct` text out of the extraction-only contract unless a future requirement explicitly adds them.
 
-### Design before implementation
+### Design before implementation (file-persistence portion superseded)
 
-Before coding, inspect how page results are currently represented and persisted. `TranslationResult` carries a `bubbles` list; `BaseAIProvider.normalize_bubbles()` normalizes translation entities; the translator panel renders these entities and synchronizes translation scripts. Define a separate versioned JSON contract rather than assuming the existing translation response schema is automatically a suitable save-file format.
+Before coding, inspect how page results are currently represented. `TranslationResult` carries a `bubbles` list; `BaseAIProvider.normalize_bubbles()` normalizes translation entities; the translator panel renders these entities and synchronizes translation scripts. The model response needs a compact extraction-only schema, but it must not be treated as a save-file format.
 
 The implementation plan should decide and document:
 
-- File scope: per-page extraction JSON, one project-level JSON containing page entries, or both. Prefer one predictable project-level file unless the existing workflow provides a strong reason for per-page files.
-- A schema version field, stable page identity (relative path or stable page key), entity ordering, entity type, exact `original` transcription, and optional source-language/medium metadata.
-- Whether empty pages are represented as an empty entity list, and how re-extraction merges or replaces data for a page.
-- Where the output is saved, how users choose/load it, and how the UI makes the current mode visible.
+- No file path, import, or persistence contract is needed for extraction responses.
+- Keep the response small: entity category and exact `original` transcription. Represent an empty page as an empty entity list.
+- Make the current mode visible in the UI and store normalized per-page results in the active session.
 - Whether users can edit extracted text in the existing entity editor. If reused, ensure translation controls are hidden or disabled and do not imply a translation exists.
-- How to prevent loading an extraction-only file as a translation script, or vice versa, and how to report format mismatch without losing data.
-- How older application data and missing optional fields are handled. Import should validate before modifying in-memory or on-disk project state.
+- Validate malformed or truncated model JSON without altering existing page data. Keep existing translation script import/export behavior isolated from extraction mode.
 
 ### Code areas to inspect
 
@@ -70,28 +71,25 @@ The implementation plan should decide and document:
 - `src/backend/providers/base_provider.py`: decide whether provider response normalization should be shared or split. Avoid making translation fields mandatory for extraction-only responses. Validate entity types and text while retaining the exact transcription (do not apply translation cleanup that changes the original).
 - `src/backend/providers/gemini_provider.py` and `src/backend/providers/ollama_provider.py`: verify both provider paths honor the chosen prompt/schema and return a consistent result; inspect finish reasons, malformed/truncated JSON handling, and empty-page behavior.
 - `src/backend/ai_client.py` and `src/frontend/main_window.py`: follow worker dispatch, success/error states, page status, batch operation, reset behavior, and per-page result storage for the new mode.
-- `src/utils/paths.py`, `src/frontend/project_reset.py`, and persistence helpers: define the output location, project reset semantics, and safe handling of missing or invalid files.
+- `src/frontend/project_reset.py`: clear in-memory extraction results when the active project resets.
 - `src/frontend/help_system.py` and localization catalogs: explain the mode and add all visible strings to the localization system.
-- `build_exe.py` and `MangaTranslate.spec`: ensure the application code and any schema/template resources required at runtime are packaged. User-generated extraction JSON must remain external runtime data, not bundled into the executable.
+- `build_exe.py` and `MangaTranslate.spec`: ensure the application code is packaged. No extraction JSON file or schema resource is required at runtime.
 
 ### Compatibility and data-safety requirements
 
 - Existing translation mode remains the default for existing installations unless a deliberate migration is approved.
 - Existing `cache/prompt_options.json` files continue to load; new keys get explicit defaults.
 - Do not change the Manga Cleaner `.TXT` format or script synchronization semantics as a side effect of adding JSON extraction.
-- Detect format/mode mismatch before import and show a localized, actionable message.
-- Save atomically (temporary file then replace) where practical, and preserve the prior valid JSON if a write fails.
-- Do not silently discard unknown fields from a newer schema version. Reject unsupported major schema versions with a clear message or provide a documented forward-compatible handling strategy.
-- Do not place API credentials, prompts, page images, or unrelated usage history in the extraction JSON.
+- Keep the response JSON limited to extraction entities. It is exchanged with the provider and is not persisted by the app.
 
 ## 3. Required review of the 1.6.0 technical audit before the next executable
 
 `TECHNICAL_AUDIT_1.6.0.md` documents the 1.6.0 source audit and its remaining Windows validation. Keep its historical findings accurate. Before the next major-version executable is built:
 
-1. Perform a new source audit for the SFX English-equivalent toggle and extraction-only JSON mode; do not mark the 1.6.0 audit as having covered code that did not exist then.
+1. Perform a new source audit for the SFX English-equivalent toggle and extraction-only response mode; do not mark the 1.6.0 audit as having covered code that did not exist then.
 2. Add a new, dated follow-up section or create a version-specific audit document. Record inspected files, findings, fixes, unresolved issues, and exact validation results.
 3. Review dead code and call/signal connectivity introduced or made obsolete by the new modes. Remove code only when repository-wide references and compatibility obligations have been checked; explain retained extension points.
-4. Review JSON schema validation, atomic writes, import/export boundaries, mode switching, project reset, and failure handling.
+4. Review response JSON validation, provider/editor boundaries, mode switching, project reset, and failure handling. Extraction results are in-memory session data; there is no extraction project-file I/O to audit.
 5. Run locale structural/release validation, Python compilation, GUI checks, provider checks, and packaged-executable smoke checks in the Windows developer environment. Record which checks actually passed; source inspection alone is not an executable audit.
 
 ## Acceptance checklist
@@ -101,11 +99,11 @@ The implementation plan should decide and document:
 - [ ] Non-Asian source, SFX-disabled, and English-equivalent-disabled combinations do not request `sfx_en`.
 - [ ] Existing settings without the new option load with the documented default.
 - [ ] Extraction-only prompt requests exact source transcription for bubbles and narration, and SFX only when enabled; it requests no translation or variants.
-- [ ] Extraction-only JSON schema is versioned, validated, and documented; malformed or mismatched files do not alter existing project data.
+- [ ] Extraction-only model JSON response schema is compact and validated; malformed responses leave existing page data intact.
 - [ ] Translation `.TXT` workflow and existing projects retain their current behavior.
 - [ ] Single-page and batch extraction work with each available provider and handle empty, malformed, truncated, and failed responses visibly.
 - [ ] All new UI text is localized, locale catalogs pass the release checker, and long translations fit the interface.
-- [ ] Help and README explain both modes, output locations, JSON format, and compatibility behavior.
+- [ ] Help and README explain both modes, that response JSON is internal to the provider exchange, and that Manga Cleaner script export remains a separate workflow.
 - [ ] New dated audit review is complete and remaining limitations are stated before building the next `.exe`.
 - [ ] Clean packaged build contains required application resources and passes Windows smoke checks without bundling user data.
 

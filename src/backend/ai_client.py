@@ -160,6 +160,7 @@ class AIClientManager:
         system_prompt: str = "",
         connection_profile_id: str = "",
         request_pacing: str = "low",
+        response_mode: str = "translation",
         request_started_callback=None,
     ) -> TranslationResult:
         engine = AIClientManager.get_provider(provider)
@@ -189,6 +190,7 @@ class AIClientManager:
                 token=token,
                 thinking_level=thinking_level,
                 system_prompt=system_prompt,
+                response_mode=response_mode,
             )
         except DailyQuotaExceeded as exc:
             UsageManager().record_usage(
@@ -242,6 +244,7 @@ class MultimodalTranslationWorker(QThread):
         system_prompt: str = "",
         connection_profile_id: str = "",
         request_pacing: str = "low",
+        response_mode: str = "translation",
     ):
         super().__init__()
         self.image_path = image_path
@@ -255,6 +258,7 @@ class MultimodalTranslationWorker(QThread):
         self.system_prompt = system_prompt
         self.connection_profile_id = connection_profile_id
         self.request_pacing = request_pacing
+        self.response_mode = response_mode
 
     def run(self):
         try:
@@ -270,6 +274,7 @@ class MultimodalTranslationWorker(QThread):
                 system_prompt=self.system_prompt,
                 connection_profile_id=self.connection_profile_id,
                 request_pacing=self.request_pacing,
+                response_mode=self.response_mode,
                 request_started_callback=self.request_started.emit,
             )
             self.finished.emit(self.image_path, result)

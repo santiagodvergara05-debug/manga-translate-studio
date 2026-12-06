@@ -117,6 +117,7 @@ class GeminiProvider(BaseAIProvider):
         token: str = "",
         thinking_level: str = "minimal",
         system_prompt: str = "",
+        response_mode: str = "translation",
     ) -> TranslationResult:
         """
         Executes a multimodal vision inference request against Google Gemini generateContent.
@@ -283,7 +284,7 @@ class GeminiProvider(BaseAIProvider):
                 raw_text = "".join(text_parts).strip()
 
                 parsed_dict = self.clean_json_response(raw_text)
-                bubbles = self.normalize_bubbles(parsed_dict)
+                bubbles = self.normalize_result_entities(parsed_dict, response_mode)
 
                 if not bubbles:
                     return TranslationResult(

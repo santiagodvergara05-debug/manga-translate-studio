@@ -1,26 +1,26 @@
 """
-Translation workspace panel, dialogue card manager, and script file synchronization engine.
+Translation workspace panel, dialogue card manager, and AI workflow coordination.
 
-Coordinates UI inputs, multimodal inference triggers, and bidirectional synchronization 
-between active editor fields and structured Manga Cleaner translation scripts (.txt).
+Coordinates UI inputs, multimodal inference triggers, and synchronization between
+active editor fields and per-page in-memory translation state. Manga Cleaner script
+parsing and persistence live in ``translation_script.py``.
 """
 
 import os
 import re
-import subprocess
-import unicodedata
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, 
-    QFileDialog, QMessageBox, QComboBox, QLineEdit, QScrollArea, 
-    QFrame, QDialog, QTextEdit, QTabWidget, QCheckBox, QInputDialog
+    QMessageBox, QComboBox, QLineEdit, QScrollArea,
+    QFrame, QDialog, QTextEdit, QPlainTextEdit, QTabWidget, QCheckBox
 )
 
 from src.utils.config import Config
 from src.utils.paths import Paths
 from src.utils.logger import logger
 from src.backend.prompt_manager import PromptManager
+from src.backend.translation_script import TranslationScriptEngine
 from src.backend.credential_manager import CredentialManager
 from src.backend.providers.base_provider import ProviderStatus, TranslationResult
 from src.backend.ai_client import MultimodalTranslationWorker, AIClientManager
@@ -28,101 +28,10 @@ from src.backend.providers.gemini_provider import GeminiProvider
 from src.frontend.api_settings import APISettingsDialog
 from src.backend.languages import (
     get_source_display_names, 
-    get_target_display_names
+    get_target_display_names,
+    is_asian_source,
 )
-from src.utils.i18n import tr
-
-
-def _nfc(s: str) -> str:
-    """Normalizes Unicode strings to NFC standard for strict compatibility with Manga Cleaner."""
-    return unicodedata.normalize("NFC", s) if s else ""
-
-
-# /////////////////////////////////#
-#       CREATE SCRIPT DIALOG       #
-# /////////////////////////////////#
-
-class CreateScriptDialog(QDialog):
-    """Modal dialog prompting for Series Title and Chapter to generate a compliant script file."""
-
-    def __init__(self, default_series: str = "", default_chapter: str = "1", parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(tr("translator.create_new_translation_script"))
-        self.setFixedSize(460, 220)
-        self.setStyleSheet(f"background-color: {Config.COLOR_PANEL}; color: {Config.COLOR_TEXT};")
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 16, 18, 16)
-        layout.setSpacing(10)
-
-        lbl_title = QLabel(tr("translator.series_title"))
-        lbl_title.setStyleSheet("font-size: 11px; font-weight: bold; color: #00d2ff;")
-        self.txt_title = QLineEdit()
-        self.txt_title.setPlaceholderText(tr("translator.e_g_my_favorite_webtoon_series"))
-        self.txt_title.setText(default_series)
-        self.txt_title.setStyleSheet("background-color: #121218; border: 1px solid #2a2a35; padding: 5px; font-size: 11px;")
-        self.txt_title.textChanged.connect(self._update_preview)
-
-        lbl_chapter = QLabel(tr("translator.chapter"))
-        lbl_chapter.setStyleSheet("font-size: 11px; font-weight: bold; color: #00d2ff;")
-        self.txt_chapter = QLineEdit()
-        self.txt_chapter.setPlaceholderText(tr("translator.e_g_1_04_special"))
-        self.txt_chapter.setText(default_chapter)
-        self.txt_chapter.setStyleSheet("background-color: #121218; border: 1px solid #2a2a35; padding: 5px; font-size: 11px;")
-        self.txt_chapter.textChanged.connect(self._update_preview)
-
-        self.lbl_preview = QLabel(tr("translator.file"))
-        self.lbl_preview.setStyleSheet("color: #888899; font-size: 10px; font-style: italic;")
-
-        layout.addWidget(lbl_title)
-        layout.addWidget(self.txt_title)
-        layout.addWidget(lbl_chapter)
-        layout.addWidget(self.txt_chapter)
-        layout.addWidget(self.lbl_preview)
-
-        btn_layout = QHBoxLayout()
-        btn_cancel = QPushButton(tr("translator.cancel"))
-        btn_cancel.clicked.connect(self.reject)
-
-        self.btn_create = QPushButton(tr("translator.create_script"))
-        self.btn_create.setObjectName("PrimaryBtn")
-        self.btn_create.setStyleSheet("background-color: #00d2ff; color: black; font-weight: bold; padding: 6px 16px;")
-        self.btn_create.clicked.connect(self._validate_and_accept)
-
-        btn_layout.addStretch()
-        btn_layout.addWidget(btn_cancel)
-        btn_layout.addWidget(self.btn_create)
-        layout.addLayout(btn_layout)
-
-        self._update_preview()
-
-    def _get_clean_filename(self) -> str:
-        """Sanitizes user input to create a safe filename across Windows and Linux."""
-        raw_title = self.txt_title.text().strip() or "Untitled_Series"
-        raw_chapter = self.txt_chapter.text().strip() or "1"
-        clean_title = re.sub(r'[\\/*?:"<>|]', "", raw_title).strip()
-        clean_chap = re.sub(r'[\\/*?:"<>|]', "", raw_chapter).strip()
-        return f"{clean_title} - Chapter {clean_chap}.txt"
-
-    def _update_preview(self):
-        """Updates live generated filename preview label."""
-        filename = self._get_clean_filename()
-        self.lbl_preview.setText(tr("translator.generated_filename_filename", filename=filename))
-
-    def _validate_and_accept(self):
-        """Validates that mandatory fields are populated prior to dialog completion."""
-        if not self.txt_title.text().strip():
-            QMessageBox.warning(self, tr("translator.validation_notice"), tr("translator.please_provide_a_series_title"))
-            self.txt_title.setFocus()
-            return
-        self.accept()
-
-    def get_data(self) -> tuple[str, str, str]:
-        """Returns series title, chapter identifier, and cleaned target filename."""
-        title = self.txt_title.text().strip()
-        chapter = self.txt_chapter.text().strip()
-        filename = self._get_clean_filename()
-        return title, chapter, filename
+from src.utils.i18n import tr, get_user_setting, save_user_setting
 
 
 # /////////////////////////////////#
@@ -143,6 +52,7 @@ class RulesDialog(QDialog):
         src_lang: str = "English",
         tgt_lang: str = "Spanish (Neutral)",
         medium: str = "Manhwa",
+        response_mode: str = "translation",
     ):
         super().__init__(parent)
         self.preview_manager = prompt_manager or PromptManager()
@@ -150,6 +60,7 @@ class RulesDialog(QDialog):
         self.preview_src_lang = src_lang
         self.preview_tgt_lang = tgt_lang
         self.preview_medium = medium
+        self.response_mode = response_mode
         self.setWindowTitle(tr("translator.rules_system_prompt_configuration"))
         self.resize(760, 580)
         self.setStyleSheet(f"background-color: {Config.COLOR_PANEL}; color: {Config.COLOR_TEXT};")
@@ -220,6 +131,7 @@ class RulesDialog(QDialog):
             ("sfx", tr("translator.option_sfx_title"), tr("translator.option_sfx_description")),
             ("sfx_meaning", tr("translator.option_sfx_meaning_title"), tr("translator.option_sfx_meaning_description")),
             ("deduplicate_sfx", tr("translator.option_deduplicate_sfx_title"), tr("translator.option_deduplicate_sfx_description")),
+            ("sfx_english_equivalent", tr("translator.option_sfx_english_equivalent_title"), tr("translator.option_sfx_english_equivalent_description")),
             ("narration", tr("translator.option_narration_title"), tr("translator.option_narration_description")),
             ("outside", tr("translator.option_outside_title"), tr("translator.option_outside_description")),
             ("variants", tr("translator.option_variants_title"), tr("translator.option_variants_description")),
@@ -227,6 +139,8 @@ class RulesDialog(QDialog):
             ("r19_mode", tr("translator.option_r19_title"), tr("translator.option_r19_description")),
         ]
         self.option_checks = {}
+        self.option_details = {}
+        self.option_rows = {}
 
         def add_option(target_layout, key, title, description):
             checkbox = QCheckBox(title)
@@ -238,6 +152,7 @@ class RulesDialog(QDialog):
             target_layout.addWidget(checkbox)
             target_layout.addWidget(detail)
             self.option_checks[key] = checkbox
+            self.option_details[key] = detail
             checkbox.toggled.connect(self._update_prompt_preview)
 
         add_option(options_layout, *option_specs[0])
@@ -247,24 +162,33 @@ class RulesDialog(QDialog):
         dependent_layout = QVBoxLayout(dependent_options)
         dependent_layout.setContentsMargins(24, 0, 0, 0)
         dependent_layout.setSpacing(4)
-        for index, (key, title, description) in enumerate(option_specs[1:3]):
-            branch_row = QHBoxLayout()
+        for index, (key, title, description) in enumerate(option_specs[1:4]):
+            branch_widget = QWidget()
+            branch_row = QHBoxLayout(branch_widget)
             branch_row.setContentsMargins(0, 0, 0, 0)
             branch_row.setSpacing(8)
-            connector = QLabel("└─" if index == 1 else "├─")
+            connector = QLabel("└─" if index == 2 else "├─")
             connector.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-family: Consolas, monospace;")
             branch_row.addWidget(connector, 0, Qt.AlignmentFlag.AlignTop)
             branch_content = QVBoxLayout()
             branch_content.setContentsMargins(0, 0, 0, 0)
             branch_content.setSpacing(2)
             branch_row.addLayout(branch_content, 1)
-            dependent_layout.addLayout(branch_row)
+            dependent_layout.addWidget(branch_widget)
             add_option(branch_content, key, title, description)
+            self.option_rows[key] = branch_widget
         options_layout.addWidget(dependent_options)
         self.sfx_dependent_options = dependent_options
 
-        for key, title, description in option_specs[3:]:
+        for key, title, description in option_specs[4:]:
             add_option(options_layout, key, title, description)
+
+        if self.response_mode == "extraction":
+            for key in ("outside", "variants", "subtext", "r19_mode"):
+                self.option_checks[key].hide()
+                self.option_details[key].hide()
+            for key in ("sfx_meaning", "sfx_english_equivalent"):
+                self.option_rows[key].hide()
 
         options_layout.addStretch(1)
         self.option_checks["sfx"].toggled.connect(self._sync_sfx_dependent_options)
@@ -272,6 +196,9 @@ class RulesDialog(QDialog):
         self.tabs.addTab(tab_options, tr("translator.extraction_options"))
         self.tabs.addTab(tab_user, tr("translator.user_rules_tone_lore"))
         self.tabs.addTab(tab_prompt, tr("translator.system_prompt_read_only"))
+        if self.response_mode == "extraction":
+            self.tabs.setTabEnabled(1, False)
+            self.tabs.setTabToolTip(1, "Las reglas de traducción no se usan al extraer texto.")
         lay.addWidget(self.tabs)
 
         self.txt_user_rules.textChanged.connect(self._update_prompt_preview)
@@ -301,12 +228,27 @@ class RulesDialog(QDialog):
         """Locks SFX-specific options when SFX extraction is disabled."""
         meaning_checkbox = self.option_checks["sfx_meaning"]
         deduplicate_checkbox = self.option_checks["deduplicate_sfx"]
+        english_equivalent_checkbox = self.option_checks["sfx_english_equivalent"]
         self.sfx_dependent_options.setEnabled(sfx_enabled)
         if not sfx_enabled:
             meaning_checkbox.setChecked(False)
             deduplicate_checkbox.setChecked(False)
+            english_equivalent_checkbox.setChecked(False)
         meaning_checkbox.setEnabled(sfx_enabled)
         deduplicate_checkbox.setEnabled(sfx_enabled)
+        has_compatible_source = is_asian_source(self.preview_src_lang)
+        translation_only_enabled = self.response_mode == "translation"
+        meaning_checkbox.setEnabled(sfx_enabled and translation_only_enabled)
+        deduplicate_checkbox.setEnabled(sfx_enabled)
+        english_equivalent_checkbox.setEnabled(
+            sfx_enabled and has_compatible_source and translation_only_enabled
+        )
+        if not has_compatible_source:
+            english_equivalent_checkbox.setToolTip(
+                tr("translator.option_sfx_english_equivalent_description")
+            )
+        else:
+            english_equivalent_checkbox.setToolTip("")
         meaning_checkbox.setToolTip(
             tr("translator.enable_sound_effects_and_onomatopoeias_f")
             if not sfx_enabled else
@@ -315,185 +257,53 @@ class RulesDialog(QDialog):
 
     def _update_prompt_preview(self, *_):
         """Rebuilds the read-only prompt preview from the current unsaved controls."""
-        if self.tabs.currentIndex() != 1:
+        if self.tabs.currentIndex() != 2:
             return
-        prompt = self.preview_manager.build_full_prompt(
-            src_lang=self.preview_src_lang,
-            tgt_lang=self.preview_tgt_lang,
-            medium=self.preview_medium,
-            user_rules=self.txt_user_rules.toPlainText().strip(),
-            options=self._current_options(),
-        )
+        if self.response_mode == "extraction":
+            prompt = self.preview_manager.build_extraction_prompt(
+                src_lang=self.preview_src_lang,
+                medium=self.preview_medium,
+                options=self._current_options(),
+            )
+        else:
+            prompt = self.preview_manager.build_full_prompt(
+                src_lang=self.preview_src_lang,
+                tgt_lang=self.preview_tgt_lang,
+                medium=self.preview_medium,
+                user_rules=self.txt_user_rules.toPlainText().strip(),
+                options=self._current_options(),
+            )
         self.txt_prompt_preview.setPlainText(prompt)
 
     def _on_tab_changed(self, tab_index: int):
         self._update_restore_button(tab_index)
-        if tab_index == 1:
+        if tab_index == 2:
             self._update_prompt_preview()
 
     def _update_restore_button(self, tab_index: int):
-        self.btn_restore.setEnabled(tab_index != 1)
+        self.btn_restore.setEnabled(tab_index != 2)
 
     def _restore_defaults(self):
         """Restores defaults for the currently selected editable settings tab."""
         from src.backend.prompt_manager import (
             DEFAULT_USER_RULES,
             DEFAULT_EXTRACTION_OPTIONS,
+            DEFAULT_TEXT_EXTRACTION_OPTIONS,
         )
-        if self.tabs.currentIndex() == 0:
+        if self.tabs.currentIndex() == 1:
             self.txt_user_rules.setPlainText(DEFAULT_USER_RULES)
-        else:
+        elif self.tabs.currentIndex() == 0:
+            defaults = (
+                DEFAULT_TEXT_EXTRACTION_OPTIONS
+                if self.response_mode == "extraction"
+                else DEFAULT_EXTRACTION_OPTIONS
+            )
             for key, checkbox in self.option_checks.items():
-                checkbox.setChecked(DEFAULT_EXTRACTION_OPTIONS[key])
+                checkbox.setChecked(defaults.get(key, False))
 
     def get_results(self) -> tuple[str, dict]:
         """Returns editable user rules and extraction option values."""
         return self.txt_user_rules.toPlainText().strip(), self._current_options()
-
-
-# //////////////////////////////////////////////////////#
-#   SCRIPT ENGINE (100% COMPATIBLE WITH MANGA CLEANER) #
-# //////////////////////////////////////////////////////#
-
-class TranslationScriptEngine:
-    """Parses, creates, and synchronizes standard structured .txt script templates."""
-
-    @staticmethod
-    def generate_template(project_paths: list, series_title: str = "", chapter_num: str = "") -> str:
-        """Generates a structured skeleton script file for all project image paths."""
-        header = (
-            "# =====================================================================\n"
-            "# MANGA CLEANER - TRANSLATION SCRIPT TEMPLATE\n"
-            "# =====================================================================\n"
-            "# Instructions:\n"
-            "# 1. DO NOT MODIFY OR DELETE the <translation> ... </translation> tags.\n"
-            "#    Only text strictly inside those tags will be read.\n"
-            "# 2. Each '-' represents a dialogue bubble / text box on that image.\n"
-            "# 3. Empty '-' lines are automatically ignored (leave as-is if page has no text).\n"
-            "# 4. Add as many '-' lines under an image as needed. Use '//' for manual line breaks.\n"
-            "# 5. If 'Match pages by [filename]' is unchecked in the UI, the [brackets] are\n"
-            "#    ignored and dialogues are loaded strictly by image order (Image 1, Image 2...).\n"
-            "# 6. You may add as many optional notes or comments as desired outside the\n"
-            "#    <translation> ... </translation> tags; Manga Cleaner will ignore them.\n"
-            "# =====================================================================\n\n"
-            f"### SERIES TITLE: {series_title}\n"
-            f"### CHAPTER: {chapter_num}\n\n"
-            "<translation>\n\n"
-        )
-        body_blocks = [f"Image {idx} [{_nfc(os.path.basename(path))}]\n-\n-\n" for idx, path in enumerate(project_paths, start=1)]
-        footer = "\n</translation>\n"
-        return header + "\n".join(body_blocks) + footer
-
-    @staticmethod
-    def parse_script(raw_text: str) -> list:
-        """
-        Parses an imported translation script extracting page entries and dialogue lines.
-        
-        Returns:
-            list[dict]: List of entries with 'index', 'filename', and 'lines'.
-        """
-        non_comment_lines = [
-            line for line in raw_text.splitlines()
-            if not line.strip().startswith("#")
-        ]
-        cleaned_text = "\n".join(non_comment_lines)
-
-        tag_pattern = re.compile(
-            r"^\s*<translation>\s*$(.*?)^\s*</translation>\s*$",
-            re.IGNORECASE | re.DOTALL | re.MULTILINE
-        )
-        match = tag_pattern.search(cleaned_text)
-        if not match:
-            fallback = re.compile(r"<translation>(.*?)</translation>", re.IGNORECASE | re.DOTALL)
-            match = fallback.search(cleaned_text)
-
-        if not match:
-            raise ValueError(
-                "Could not find <translation> ... </translation> tags in the selected file.\n"
-                "Please ensure the tags were not modified or deleted."
-            )
-
-        inner_content = match.group(1)
-        entries = []
-        current_entry = None
-        img_header_re = re.compile(r"^\s*image\s+(\d+)(?:\s*\[([^\]]+)\])?", re.IGNORECASE)
-
-        for raw_line in inner_content.splitlines():
-            line = raw_line.strip()
-            if not line or (line.startswith("(") and not line.startswith("-")):
-                continue
-
-            header_match = img_header_re.match(line)
-            if header_match:
-                img_idx = int(header_match.group(1))
-                bracket_name = _nfc(header_match.group(2).strip()) if header_match.group(2) else None
-                current_entry = {
-                    "index": img_idx,
-                    "filename": bracket_name,
-                    "lines": []
-                }
-                entries.append(current_entry)
-                continue
-
-            if line.startswith("-") and current_entry is not None:
-                dialogue = _nfc(line[1:].strip())
-                if dialogue:
-                    dialogue = dialogue.replace("//", "\n")
-                    current_entry["lines"].append(dialogue)
-
-        return entries
-
-    @staticmethod
-    def sync_full_script_file(script_path: str, project_paths: list, page_dialogues_map: dict):
-        """Writes or updates an existing .txt script file preserving external metadata."""
-        existing_header = None
-        existing_footer = None
-
-        if os.path.exists(script_path):
-            try:
-                with open(script_path, "r", encoding="utf-8") as f:
-                    old_text = f.read()
-
-                tag_match = re.search(r"([\s\S]*?<translation>\s*\n)([\s\S]*?)(\n\s*</translation>[\s\S]*)", old_text, re.IGNORECASE)
-                if tag_match:
-                    existing_header = tag_match.group(1)
-                    existing_footer = tag_match.group(3)
-            except Exception as e:
-                logger.error(f"[SCRIPT_ENGINE] Error reading existing script: {e}")
-
-        if not existing_header:
-            existing_header = (
-                "# =====================================================================\n"
-                "# MANGA CLEANER - TRANSLATION SCRIPT TEMPLATE\n"
-                "# =====================================================================\n"
-                "### SERIES TITLE: \n"
-                "### CHAPTER: \n\n"
-                "<translation>\n\n"
-            )
-            existing_footer = "\n\n</translation>\n"
-
-        body_blocks = []
-        for idx, path in enumerate(project_paths, start=1):
-            fname = _nfc(os.path.basename(path))
-            lines = page_dialogues_map.get(path, [])
-
-            block = [f"Image {idx} [{fname}]"]
-            if not lines:
-                block.append("-")
-                block.append("-")
-            else:
-                for line in lines:
-                    formatted = line.replace("\n", " // ").strip()
-                    if formatted:
-                        block.append(f"-{formatted}")
-
-            body_blocks.append("\n".join(block))
-
-        full_content = existing_header + "\n\n".join(body_blocks) + existing_footer
-        
-        os.makedirs(os.path.dirname(script_path), exist_ok=True)
-        with open(script_path, "w", encoding="utf-8") as f:
-            f.write(full_content)
 
 
 # /////////////////////////////////#
@@ -506,7 +316,6 @@ class TranslatorPanel(QWidget):
     def __init__(self, main_window):
         super().__init__()
         self.mw = main_window
-        self.loaded_script_path = None
         self.path_dialogues_map = {}
         self.current_bubbles_widgets = []
         self.active_worker = None
@@ -515,6 +324,13 @@ class TranslatorPanel(QWidget):
         self.page_token_usage = {}
         self.page_language_pairs = {}
         self.pending_language_pairs = {}
+        self.response_mode = "translation"
+        self.page_extraction_data = {}
+        self.translations_root = get_user_setting("translations_root", Paths.TRANSLATIONS)
+        if not isinstance(self.translations_root, str) or not self.translations_root.strip():
+            self.translations_root = Paths.TRANSLATIONS
+        self.translations_root = os.path.abspath(os.path.expanduser(self.translations_root))
+        os.makedirs(self.translations_root, exist_ok=True)
 
         # Core isolated managers
         self.prompt_manager = PromptManager()
@@ -524,7 +340,6 @@ class TranslatorPanel(QWidget):
 
         self.init_ui()
         self._load_session_credentials()
-        self.refresh_series_folders()
 
     def _load_session_credentials(self):
         """Loads configuration from persistent storage and synchronizes widget states."""
@@ -535,6 +350,7 @@ class TranslatorPanel(QWidget):
             mode = cfg.get("mode", "Manhwa")
             src_lang = cfg.get("src_lang", "English")
             tgt_lang = cfg.get("tgt_lang", "Spanish (Neutral)")
+            workflow_mode = cfg.get("workflow_mode", "translation")
 
             # Persist the stable medium ID, not its localized display label.
             m_idx = self.mode_combo.findData(mode)
@@ -542,6 +358,10 @@ class TranslatorPanel(QWidget):
                 m_idx = self.mode_combo.findText(mode)
             if m_idx >= 0:
                 self.mode_combo.setCurrentIndex(m_idx)
+
+            workflow_index = self.workflow_mode_combo.findData(workflow_mode)
+            if workflow_index >= 0:
+                self.workflow_mode_combo.setCurrentIndex(workflow_index)
 
             for i in range(self.src_lang_combo.count()):
                 if src_lang.lower() in self.src_lang_combo.itemText(i).lower():
@@ -570,12 +390,62 @@ class TranslatorPanel(QWidget):
                 "mode": self.mode_combo.currentData(),
                 "src_lang": self.src_lang_combo.currentText(),
                 "tgt_lang": self.tgt_lang_combo.currentText(),
+                "workflow_mode": self.workflow_mode_combo.currentData(),
             }
 
             self.cred_manager.save(payload)
             self.update_token_estimate()
         except Exception as e:
             logger.error(f"[TRANSLATOR] Error saving session config: {e}")
+
+    @property
+    def is_extraction_mode(self) -> bool:
+        return self.response_mode == "extraction"
+
+    def _on_workflow_mode_changed(self, *_):
+        """Switch between translation and source-text extraction workflows."""
+        if not hasattr(self, "workflow_mode_combo"):
+            return
+        if hasattr(self, "current_bubbles_widgets"):
+            self.save_current_page_editor()
+        self.response_mode = self.workflow_mode_combo.currentData() or "translation"
+        self._sync_workflow_ui()
+        if not self._loading_config:
+            self._save_session_credentials()
+        current_path = getattr(self.mw, "current_img_path", None)
+        if current_path:
+            self.load_page_state(current_path)
+        self.update_token_estimate()
+
+    def _sync_workflow_ui(self):
+        """Show only controls belonging to the active workflow."""
+        extraction = self.response_mode == "extraction"
+        self.lbl_to.setVisible(not extraction)
+        self.tgt_lang_combo.setVisible(not extraction)
+        self.btn_add_bubble.setVisible(not extraction)
+        self.btn_translate_page.setText(
+            tr("translator.extract_active_page") if extraction
+            else tr("translator.translate_active_page")
+        )
+        if hasattr(self.mw, "btn_batch"):
+            self.mw.btn_batch.setText(
+                tr("main.run_batch_extraction") if extraction
+                else tr("common.run_batch_translate")
+            )
+        if hasattr(self.mw, "btn_export_text"):
+            self.mw.btn_export_text.setVisible(True)
+        self.lbl_bubbles.setText(
+            tr("translator.extracted_source_entities") if extraction
+            else tr("translator.2_detected_text_entities_variants")
+        )
+
+    def store_extraction_result(self, image_path: str, result: TranslationResult) -> None:
+        """Store one extraction result in the active page session."""
+        self.page_extraction_data[image_path] = result.bubbles or []
+
+    def reset_extraction_data(self):
+        """Clear in-memory extraction results for the active image project."""
+        self.page_extraction_data.clear()
 
     def get_active_api_config(self) -> dict:
         """Returns the selected provider and its saved connection details."""
@@ -633,6 +503,12 @@ class TranslatorPanel(QWidget):
 
     def get_full_prompt(self) -> str:
         """Constructs system prompt utilizing the isolated prompt manager."""
+        if self.response_mode == "extraction":
+            return self.prompt_manager.build_extraction_prompt(
+                src_lang=self.src_lang_combo.currentText(),
+                medium=self.mode_combo.currentData(),
+                options=self.prompt_manager.get_options("extraction"),
+            )
         return self.prompt_manager.build_full_prompt(
             src_lang=self.src_lang_combo.currentText(),
             tgt_lang=self.tgt_lang_combo.currentText(),
@@ -642,6 +518,8 @@ class TranslatorPanel(QWidget):
     def build_prompt_for(self, path: str) -> str:
         """Builds full prompt including sequential context continuity across previous pages."""
         base_prompt = self.get_full_prompt()
+        if self.response_mode == "extraction":
+            return base_prompt
         continuity = self.prompt_manager.build_continuity_context(
             current_path=path,
             all_project_paths=self._get_all_project_paths(),
@@ -657,6 +535,8 @@ class TranslatorPanel(QWidget):
     def build_request_prompts(self, path: str) -> tuple[str, str]:
         """Separates stable system rules from per-page continuity and image instructions."""
         system_prompt = self.get_full_prompt()
+        if self.response_mode == "extraction":
+            return system_prompt, "Transcribe the attached comic page using the system instructions."
         page_context = self.prompt_manager.build_continuity_context(
             current_path=path,
             all_project_paths=self._get_all_project_paths(),
@@ -751,6 +631,17 @@ class TranslatorPanel(QWidget):
         self.api_summary.setWordWrap(True)
         lay.addWidget(self.api_summary)
 
+        row_workflow = QHBoxLayout()
+        lbl_workflow = QLabel(tr("translator.workflow_mode"))
+        lbl_workflow.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 10px;")
+        self.workflow_mode_combo = QComboBox()
+        self.workflow_mode_combo.addItem(tr("translator.workflow_translate"), "translation")
+        self.workflow_mode_combo.addItem(tr("translator.workflow_extract_text"), "extraction")
+        self.workflow_mode_combo.currentIndexChanged.connect(self._on_workflow_mode_changed)
+        row_workflow.addWidget(lbl_workflow)
+        row_workflow.addWidget(self.workflow_mode_combo, 1)
+        lay.addLayout(row_workflow)
+
         # Extended Language Selectors
         row_lang = QHBoxLayout()
         lbl_from = QLabel(tr("translator.from"))
@@ -759,15 +650,15 @@ class TranslatorPanel(QWidget):
         self.src_lang_combo.addItems(get_source_display_names())
         self.src_lang_combo.currentIndexChanged.connect(self._save_session_credentials)
 
-        lbl_to = QLabel(tr("translator.to"))
-        lbl_to.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 10px;")
+        self.lbl_to = QLabel(tr("translator.to"))
+        self.lbl_to.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 10px;")
         self.tgt_lang_combo = QComboBox()
         self.tgt_lang_combo.addItems(get_target_display_names())
         self.tgt_lang_combo.currentIndexChanged.connect(self._save_session_credentials)
 
         row_lang.addWidget(lbl_from)
         row_lang.addWidget(self.src_lang_combo, 1)
-        row_lang.addWidget(lbl_to)
+        row_lang.addWidget(self.lbl_to)
         row_lang.addWidget(self.tgt_lang_combo, 1)
         lay.addLayout(row_lang)
 
@@ -812,64 +703,7 @@ class TranslatorPanel(QWidget):
         self.scroll.setWidget(self.bubble_container)
         lay.addWidget(self.scroll, 1)
 
-        # --- SECTION 3: SCRIPT FILE (.TXT) WITH TWO-TIER HIERARCHY ---
-        lbl_script = QLabel(tr("translator.3_script_file_txt"))
-        lbl_script.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 9px; font-weight: bold; margin-top: 4px;")
-        lay.addWidget(lbl_script)
-
-        # TIER 1: SERIES SELECTION
-        row_series = QHBoxLayout()
-        lbl_series = QLabel(tr("translator.series"))
-        lbl_series.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 10px; min-width: 42px;")
-        
-        self.combo_series_folder = QComboBox()
-        self.combo_series_folder.setToolTip(tr("translator.select_series_folder_inside_translations"))
-        self.combo_series_folder.currentIndexChanged.connect(self._on_series_folder_changed)
-
-        self.btn_new_series_folder = QPushButton("➕")
-        self.btn_new_series_folder.setToolTip(tr("translator.create_new_series_folder_in_translations"))
-        self.btn_new_series_folder.setFixedSize(26, 24)
-        self.btn_new_series_folder.setStyleSheet("background-color: #1e1e28; border: 1px solid #333342; font-size: 11px;")
-        self.btn_new_series_folder.clicked.connect(self.on_create_new_series_folder)
-
-        self.btn_open_folder = QPushButton("📁")
-        self.btn_open_folder.setToolTip(tr("translator.open_selected_series_folder_in_file"))
-        self.btn_open_folder.setFixedSize(26, 24)
-        self.btn_open_folder.setStyleSheet("background-color: #1e1e28; border: 1px solid #333342; font-size: 11px;")
-        self.btn_open_folder.clicked.connect(self.on_open_translations_folder)
-
-        row_series.addWidget(lbl_series)
-        row_series.addWidget(self.combo_series_folder, 1)
-        row_series.addWidget(self.btn_new_series_folder)
-        row_series.addWidget(self.btn_open_folder)
-        lay.addLayout(row_series)
-
-        # TIER 2: SCRIPT SELECTION
-        row_script_sel = QHBoxLayout()
-        lbl_pick = QLabel(tr("translator.script"))
-        lbl_pick.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 10px; min-width: 42px;")
-        
-        self.combo_folder_scripts = QComboBox()
-        self.combo_folder_scripts.setToolTip(tr("translator.scripts_txt_available_in_the_selected"))
-        self.combo_folder_scripts.activated.connect(self.on_folder_script_selected)
-
-        row_script_sel.addWidget(lbl_pick)
-        row_script_sel.addWidget(self.combo_folder_scripts, 1)
-        lay.addLayout(row_script_sel)
-
-        row_script_btns = QHBoxLayout()
-        self.btn_new_txt = QPushButton(tr("translator.new_txt"))
-        self.btn_new_txt.clicked.connect(self.on_generate_template)
-        self.btn_load_txt = QPushButton(tr("translator.load_txt"))
-        self.btn_load_txt.clicked.connect(self.on_import_script)
-        row_script_btns.addWidget(self.btn_new_txt)
-        row_script_btns.addWidget(self.btn_load_txt)
-        lay.addLayout(row_script_btns)
-
-        self.lbl_script_status = QLabel(tr("common.script_none"))
-        self.lbl_script_status.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 10px;")
-        self.lbl_script_status.setWordWrap(True)
-        lay.addWidget(self.lbl_script_status)
+        self._sync_workflow_ui()
 
         self._refresh_api_summary()
 
@@ -880,6 +714,7 @@ class TranslatorPanel(QWidget):
         """
         # Section 1: Engine, Models, Rules & Languages
         self.mode_combo.setEnabled(not locked)
+        self.workflow_mode_combo.setEnabled(not locked)
         self.btn_api_settings.setEnabled(not locked)
         self.btn_rules.setEnabled(not locked)
         self.src_lang_combo.setEnabled(not locked)
@@ -897,14 +732,6 @@ class TranslatorPanel(QWidget):
             self.set_page_audit_blocked(page_blocked)
         elif not locked:
             self.set_page_audit_blocked(False)
-
-        # Section 3: Script file hierarchy
-        self.combo_series_folder.setEnabled(not locked)
-        self.btn_new_series_folder.setEnabled(not locked)
-        self.btn_open_folder.setEnabled(not locked)
-        self.combo_folder_scripts.setEnabled(not locked)
-        self.btn_new_txt.setEnabled(not locked)
-        self.btn_load_txt.setEnabled(not locked)
 
         if locked:
             self.lbl_api_status.setText(status_text or "⏳ Preparing translation request...")
@@ -966,17 +793,19 @@ class TranslatorPanel(QWidget):
         dialog = RulesDialog(
             self.prompt_manager.user_rules,
             self.prompt_manager.core_rules,
-            self.prompt_manager.options,
+            self.prompt_manager.get_options(self.response_mode),
             self,
             prompt_manager=self.prompt_manager,
             src_lang=self.src_lang_combo.currentText(),
             tgt_lang=self.tgt_lang_combo.currentText(),
             medium=self.mode_combo.currentData(),
+            response_mode=self.response_mode,
         )
         if dialog.exec() == QDialog.Accepted:
             new_user, new_options = dialog.get_results()
-            self.prompt_manager.save_user_rules(new_user)
-            self.prompt_manager.save_options(new_options)
+            if self.response_mode != "extraction":
+                self.prompt_manager.save_user_rules(new_user)
+            self.prompt_manager.save_options(new_options, self.response_mode)
             self.update_token_estimate()
             QMessageBox.information(self, tr("translator.rules_saved"), tr("translator.user_rules_and_extraction_options_were"))
 
@@ -984,100 +813,29 @@ class TranslatorPanel(QWidget):
         """Retrieves absolute file paths for all images loaded in the project asset list."""
         return [self.mw.file_list.item(i).data(Qt.UserRole) for i in range(self.mw.file_list.count())]
 
-    # --- TWO-TIER SCRIPT HIERARCHY ---
-    def refresh_series_folders(self):
-        """Populates the series combo with translations/ and its series subdirectories."""
-        current_data = self.combo_series_folder.currentData()
-        self.combo_series_folder.blockSignals(True)
-        self.combo_series_folder.clear()
+    def get_project_export_defaults(self, project_paths: list) -> tuple[str, str]:
+        """Use the imported project folder name and its first number as export defaults."""
+        project_directory = getattr(self.mw, "current_project_dir", None)
+        if not project_directory and project_paths:
+            project_directory = os.path.dirname(project_paths[0])
+        source_folder = os.path.basename(os.path.normpath(project_directory or ""))
+        chapter_match = re.search(r"(\d+)", source_folder)
+        return source_folder, chapter_match.group(1) if chapter_match else "1"
 
-        base_dir = Paths.TRANSLATIONS
-        os.makedirs(base_dir, exist_ok=True)
-
-        self.combo_series_folder.addItem(tr("translator.root_translations"), base_dir)
-
-        natural_key = lambda name: [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", name)]
-        subdirs = [d for d in os.listdir(base_dir) if os.path.isdir(os.path.join(base_dir, d))]
-        for d in sorted(subdirs, key=natural_key):
-            sub_path = os.path.join(base_dir, d)
-            self.combo_series_folder.addItem(f"📂 {d}", sub_path)
-
-        idx = self.combo_series_folder.findData(current_data)
-        if idx >= 0:
-            self.combo_series_folder.setCurrentIndex(idx)
-        else:
-            self.combo_series_folder.setCurrentIndex(0)
-
-        self.combo_series_folder.blockSignals(False)
-        self.refresh_scripts_for_selected_series()
-
-    def get_selected_series_dir(self) -> str:
-        """Returns the active series directory on disk."""
-        data = self.combo_series_folder.currentData()
-        if data and os.path.exists(data):
-            return data
-        return Paths.TRANSLATIONS
-
-    def _on_series_folder_changed(self):
-        self.refresh_scripts_for_selected_series()
-
-    def refresh_scripts_for_selected_series(self):
-        """Populates .txt files strictly belonging to the active series without automatic loading."""
-        target_dir = self.get_selected_series_dir()
-
-        self.combo_folder_scripts.blockSignals(True)
-        self.combo_folder_scripts.clear()
-        self.combo_folder_scripts.addItem(tr("translator.select_script"), "")
-
-        if os.path.exists(target_dir):
-            natural_key = lambda name: [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", name)]
-            txt_files = [
-                f for f in os.listdir(target_dir) 
-                if f.lower().endswith(".txt") and os.path.isfile(os.path.join(target_dir, f))
-            ]
-            for fname in sorted(txt_files, key=natural_key):
-                full_path = os.path.join(target_dir, fname)
-                self.combo_folder_scripts.addItem(fname, full_path)
-
-        self.combo_folder_scripts.setCurrentIndex(0)
-        self.combo_folder_scripts.blockSignals(False)
-
-    def on_create_new_series_folder(self):
-        """Prompts user to create a new series subdirectory inside translations/."""
-        folder_name, ok = QInputDialog.getText(
-            self, tr("translator.new_series_folder"), tr("translator.enter_series_comic_title_name")
-        )
-        if ok and folder_name.strip():
-            clean_name = re.sub(r'[\\/*?:"<>|]', "", folder_name.strip())
-            new_path = os.path.join(Paths.TRANSLATIONS, clean_name)
-            os.makedirs(new_path, exist_ok=True)
-            self.refresh_series_folders()
-            idx = self.combo_series_folder.findData(new_path)
-            if idx >= 0:
-                self.combo_series_folder.setCurrentIndex(idx)
-
-    def on_folder_script_selected(self, index: int):
-        """Loads script only when user deliberately activates a combo item."""
-        if index <= 0:
+    def remember_export_directory(self, directory: str):
+        """Use the last folder selected in Windows as the next export starting folder."""
+        if not directory:
             return
-        selected_path = self.combo_folder_scripts.itemData(index)
-        if selected_path and os.path.exists(selected_path):
-            self.import_script_from_path(selected_path)
-
-    def on_open_translations_folder(self):
-        """Opens active series directory in the default operating system file manager."""
-        folder = self.get_selected_series_dir()
-        os.makedirs(folder, exist_ok=True)
-        if os.name == "nt":
-            os.startfile(folder)
-        else:
-            subprocess.Popen(["xdg-open", folder])
+        self.translations_root = os.path.abspath(directory)
+        save_user_setting("translations_root", self.translations_root)
 
     def load_page_state(self, path: str):
         """Populates the dialogue cards for the page currently loaded in the main viewer."""
         if not self.show_token_usage(self.page_token_usage.get(path, {})):
             self.update_token_estimate(path)
-        if path in self.page_bubbles_data:
+        if self.is_extraction_mode:
+            self.populate_bubble_editor(self.page_extraction_data.get(path, []))
+        elif path in self.page_bubbles_data:
             self.populate_bubble_editor(self.page_bubbles_data[path])
         elif path in self.path_dialogues_map:
             saved_lines = self.path_dialogues_map[path]
@@ -1092,6 +850,26 @@ class TranslatorPanel(QWidget):
         """Saves values from the active bubble editor cards into in-memory maps."""
         path = self.mw.current_img_path
         if not path:
+            return
+
+        if self.is_extraction_mode:
+            if path not in self.page_extraction_data and not self.current_bubbles_widgets:
+                return
+            entities = []
+            for card in self.current_bubbles_widgets:
+                original = (
+                    card.orig_edit.toPlainText()
+                    if hasattr(card, "orig_edit") and hasattr(card.orig_edit, "toPlainText")
+                    else card.orig_edit.text() if hasattr(card, "orig_edit") else ""
+                )
+                if not original.strip():
+                    continue
+                entities.append({
+                    "order": len(entities) + 1,
+                    "type": card.b_type,
+                    "original": original,
+                })
+            self.page_extraction_data[path] = entities
             return
 
         lines = []
@@ -1130,6 +908,10 @@ class TranslatorPanel(QWidget):
         if hasattr(self.mw, "mark_current_modified"):
             self.mw.mark_current_modified()
 
+    def on_extraction_editor_changed(self):
+        """Keep corrected source transcription in the active page's memory state."""
+        self.save_current_page_editor()
+
     def translate_current_page(self):
         """Dispatches an asynchronous single-page multimodal translation request."""
         if not self.mw.current_img_path or not os.path.exists(self.mw.current_img_path):
@@ -1147,7 +929,8 @@ class TranslatorPanel(QWidget):
 
         request_path = self.mw.current_img_path
         self.save_current_page_editor()
-        self.pending_language_pairs[request_path] = self.current_language_pair()
+        if not self.is_extraction_mode:
+            self.pending_language_pairs[request_path] = self.current_language_pair()
         system_prompt, request_prompt = self.build_request_prompts(request_path)
         estimate_prompt = f"{system_prompt}\n\n{request_prompt}"
         self.update_token_estimate(request_path, estimate_prompt)
@@ -1168,6 +951,7 @@ class TranslatorPanel(QWidget):
             system_prompt=system_prompt,
             connection_profile_id=api_config["connection_profile_id"],
             request_pacing=api_config["request_pacing"],
+            response_mode=self.response_mode,
         )
         self.active_worker.finished.connect(self._on_translation_success)
         self.active_worker.error.connect(self._on_translation_failed)
@@ -1190,6 +974,22 @@ class TranslatorPanel(QWidget):
             self.show_token_usage(usage)
         if hasattr(self.mw, "refresh_usage_summary"):
             self.mw.refresh_usage_summary()
+
+        if self.is_extraction_mode and status in (ProviderStatus.SUCCESS, ProviderStatus.EMPTY):
+            self.store_extraction_result(path, result)
+            self.mw.set_page_status(path, "extracted")
+            self.mw.file_list.update_item_state(
+                path,
+                "ready",
+                tr("translator.extraction_page_processed", count=len(result.bubbles)),
+            )
+            self._set_result_status(
+                tr("translator.extraction_completed", count=len(result.bubbles)),
+                "#00e676",
+            )
+            if path == self.mw.current_img_path:
+                self.populate_bubble_editor(result.bubbles)
+            return
 
         if status == ProviderStatus.SAFETY_BLOCKED:
             self._set_result_status(tr("translator.status_blocked_by_content_moderation"), "#ff3344")
@@ -1282,7 +1082,10 @@ class TranslatorPanel(QWidget):
         if card_widget in self.current_bubbles_widgets:
             self.current_bubbles_widgets.remove(card_widget)
             card_widget.deleteLater()
-            self.on_editor_content_changed()
+            if self.is_extraction_mode:
+                self.on_extraction_editor_changed()
+            else:
+                self.on_editor_content_changed()
 
     def _create_bubble_card(self, b: dict):
         """Builds an interactive dialogue card with variant selectors and editable text fields."""
@@ -1318,16 +1121,35 @@ class TranslatorPanel(QWidget):
         lbl_orig_tag = QLabel(tr("translator.original"))
         lbl_orig_tag.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 9px; font-weight: bold;")
         
-        orig_edit = QLineEdit()
-        orig_edit.setFixedHeight(26)
-        orig_edit.setPlaceholderText(tr("translator.transcribed_original_text"))
-        orig_edit.setText(b.get("original", "").strip())
+        orig_edit = QPlainTextEdit() if self.is_extraction_mode else QLineEdit()
+        if self.is_extraction_mode:
+            orig_edit.setFixedHeight(52)
+        else:
+            orig_edit.setFixedHeight(26)
+            orig_edit.setPlaceholderText(tr("translator.transcribed_original_text"))
+        original_text = b.get("original", "")
+        if self.is_extraction_mode:
+            orig_edit.setPlainText(original_text)
+        else:
+            orig_edit.setText(original_text.strip())
         orig_edit.setStyleSheet("background: #15151b; border: 1px solid #2e2e3a; color: #cccccc; font-size: 10px; padding: 2px 4px;")
-        orig_edit.textChanged.connect(self.on_editor_content_changed)
+        if self.is_extraction_mode:
+            orig_edit.textChanged.connect(self.on_extraction_editor_changed)
+        else:
+            orig_edit.textChanged.connect(self.on_editor_content_changed)
         
         card_lay.addWidget(lbl_orig_tag)
         card_lay.addWidget(orig_edit)
         card.orig_edit = orig_edit
+
+        if self.is_extraction_mode:
+            if hasattr(self, "_bottom_spacer") and self._bottom_spacer:
+                idx = self.bubble_lay.indexOf(self._bottom_spacer)
+                self.bubble_lay.insertWidget(idx, card)
+            else:
+                self.bubble_lay.addWidget(card)
+            self.current_bubbles_widgets.append(card)
+            return
 
         sfx_en = (b.get("sfx_en") or "").strip()
         if sfx_en:
@@ -1429,127 +1251,3 @@ class TranslatorPanel(QWidget):
         spacer.setStyleSheet("background: transparent;")
         self.bubble_lay.addWidget(spacer, 1)
         self._bottom_spacer = spacer
-
-    # --- SCRIPT TEMPLATE CREATION ---
-    def on_generate_template(self):
-        """Displays dialog to initialize a compliant script skeleton file."""
-        paths = self._get_all_project_paths()
-        if not paths:
-            QMessageBox.warning(self, tr("translator.no_images_loaded"), tr("translator.please_import_an_image_folder_before"))
-            return
-
-        # The folder path is stable data; its visible label can be localized.
-        selected_dir = self.combo_series_folder.currentData()
-        active_series = os.path.basename(os.path.normpath(selected_dir)) if selected_dir else ""
-        if not active_series or active_series == "translations":
-            active_series = os.path.basename(os.path.dirname(paths[0])) if paths else ""
-
-        chap_match = re.search(r"(\d+)", os.path.basename(os.path.dirname(paths[0])) if paths else "")
-        default_chap = chap_match.group(1) if chap_match else "1"
-
-        dialog = CreateScriptDialog(default_series=active_series, default_chapter=default_chap, parent=self)
-        if dialog.exec() != QDialog.Accepted:
-            return
-
-        series_title, chapter_num, filename = dialog.get_data()
-        target_dir = self.get_selected_series_dir()
-        save_path = os.path.join(target_dir, filename)
-
-        if os.path.exists(save_path):
-            ans = QMessageBox.question(
-                self, tr("translator.file_exists"),
-                tr("translator.the_file_filename_already_exists_do", filename=filename),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No
-            )
-            if ans != QMessageBox.Yes:
-                return
-
-        try:
-            content = TranslationScriptEngine.generate_template(
-                paths, series_title=series_title, chapter_num=chapter_num
-            )
-            os.makedirs(os.path.dirname(save_path), exist_ok=True)
-            with open(save_path, "w", encoding="utf-8") as f:
-                f.write(content)
-
-            self.loaded_script_path = save_path
-            self.lbl_script_status.setText(tr("translator.script_filename", filename=filename))
-            
-            self.refresh_scripts_for_selected_series()
-            idx = self.combo_folder_scripts.findData(save_path)
-            if idx >= 0:
-                self.combo_folder_scripts.blockSignals(True)
-                self.combo_folder_scripts.setCurrentIndex(idx)
-                self.combo_folder_scripts.blockSignals(False)
-
-            QMessageBox.information(
-                self, tr("translator.script_created"),
-                tr("translator.translation_script_template_created_succ", filename=filename, series_title=series_title, chapter_num=chapter_num)
-            )
-        except Exception as e:
-            QMessageBox.critical(self, tr("translator.creation_error"), str(e))
-
-    def on_import_script(self):
-        """Opens file dialog for user to select an existing .txt script."""
-        paths = self._get_all_project_paths()
-        if not paths:
-            QMessageBox.warning(self, tr("translator.no_images"), tr("translator.please_import_an_image_folder_first"))
-            return
-
-        target_dir = self.get_selected_series_dir()
-        open_path, _ = QFileDialog.getOpenFileName(
-            self, tr("translator.import_translation_script_txt"), target_dir, tr("translator.text_files_txt")
-        )
-        if not open_path:
-            return
-
-        self.import_script_from_path(open_path)
-
-    def import_script_from_path(self, open_path: str):
-        """Loads and resolves dialogue lines from a script file into project pages."""
-        paths = self._get_all_project_paths()
-        if not paths:
-            return
-
-        try:
-            with open(open_path, "r", encoding="utf-8") as f:
-                raw_text = f.read()
-
-            entries = TranslationScriptEngine.parse_script(raw_text)
-            self.loaded_script_path = open_path
-
-            basename_to_path = {_nfc(os.path.basename(p)).lower(): p for p in paths}
-            stem_to_path = {_nfc(os.path.splitext(os.path.basename(p))[0]).lower(): p for p in paths}
-            resolved = {}
-
-            for entry in entries:
-                raw_fname = entry.get("filename")
-                lines = entry.get("lines", [])
-                if raw_fname and lines:
-                    key = _nfc(raw_fname).lower()
-                    target_path = basename_to_path.get(key) or stem_to_path.get(key)
-                    if target_path:
-                        resolved[target_path] = lines
-
-            self.path_dialogues_map = resolved
-
-            for p in resolved:
-                self.page_bubbles_data.pop(p, None)
-                self.page_token_usage.pop(p, None)
-                self.page_language_pairs.pop(p, None)
-                self.mw.set_page_status(p, "script_synced")
-                self.mw.file_list.update_item_state(
-                    p, "script_synced", tr("widgets.status_loaded_from_script")
-                )
-
-            self.lbl_script_status.setText(tr("translator.loaded_basename", basename=os.path.basename(open_path)))
-            if self.mw.current_img_path:
-                self.load_page_state(self.mw.current_img_path)
-
-            QMessageBox.information(
-                self, tr("translator.script_imported"),
-                tr("translator.loaded_dialogues_for_count_page_s", count=len(resolved), basename=os.path.basename(open_path))
-            )
-
-        except Exception as e:
-            QMessageBox.critical(self, tr("translator.import_error"), str(e))

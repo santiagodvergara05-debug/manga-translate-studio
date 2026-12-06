@@ -117,6 +117,7 @@ class OllamaProvider(BaseAIProvider):
         token: str = "",
         thinking_level: str = "minimal",
         system_prompt: str = "",
+        response_mode: str = "translation",
     ) -> TranslationResult:
         """
         Executes a multimodal translation inference request via Ollama.
@@ -212,7 +213,7 @@ class OllamaProvider(BaseAIProvider):
 
                     raw_text = choices[0].get("message", {}).get("content", "")
                     parsed = self.clean_json_response(raw_text)
-                    bubbles = self.normalize_bubbles(parsed)
+                    bubbles = self.normalize_result_entities(parsed, response_mode)
 
                     u = res_json.get("usage", {}) or {}
                     p_tok = u.get("prompt_tokens", 0)
@@ -276,7 +277,7 @@ class OllamaProvider(BaseAIProvider):
 
                     raw_text = res_json.get("response", "{}")
                     parsed = self.clean_json_response(raw_text)
-                    bubbles = self.normalize_bubbles(parsed)
+                    bubbles = self.normalize_result_entities(parsed, response_mode)
 
                     p_tok = res_json.get("prompt_eval_count", 0)
                     c_tok = res_json.get("eval_count", 0)

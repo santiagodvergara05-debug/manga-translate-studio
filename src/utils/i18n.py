@@ -279,6 +279,30 @@ def save_language(code):
         return False
 
 
+def get_user_setting(key, default=None):
+    """Read an application setting stored alongside the selected UI language."""
+    return _read_settings().get(key, default)
+
+
+def save_user_setting(key, value):
+    """Persist one setting without overwriting unrelated UI settings."""
+    path = _state["settings_path"]
+    if not path:
+        return False
+    data = _read_settings()
+    data[key] = value
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+        return True
+    except OSError as e:
+        log.warning(f"i18n: could not save setting '{key}': {e}")
+        return False
+
+
 # ----------------------------------------------------------------------------
 # Public API
 # ----------------------------------------------------------------------------

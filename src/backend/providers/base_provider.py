@@ -72,6 +72,7 @@ class BaseAIProvider(ABC):
         token: str = "",
         thinking_level: str = "minimal",
         system_prompt: str = "",
+        response_mode: str = "translation",
     ) -> TranslationResult:
         """Sends multimodal payload and returns standardized TranslationResult."""
         pass
@@ -153,6 +154,37 @@ class BaseAIProvider(ABC):
 
         return cleaned
 
+    @staticmethod
+    def normalize_extraction_entities(data: dict) -> list[dict]:
+        """Validate transcription-only entities while preserving source text verbatim."""
+        if not isinstance(data, dict) or set(data) != {"entities"}:
+            raise ValueError("Extraction response must contain only an 'entities' array.")
+        entities = data["entities"]
+        if not isinstance(entities, list):
+            raise ValueError("Extraction response 'entities' must be an array.")
+
+        normalized = []
+        for index, entity in enumerate(entities, start=1):
+            if not isinstance(entity, dict) or set(entity) != {"type", "original"}:
+                raise ValueError(f"Extraction entity {index} must contain only type and original.")
+            entity_type = entity["type"]
+            original = entity["original"]
+            if not isinstance(entity_type, str) or entity_type not in {"bubble", "narration", "sfx"}:
+                raise ValueError(f"Extraction entity {index} has an unsupported type.")
+            if not isinstance(original, str) or not original.strip():
+                raise ValueError(f"Extraction entity {index} has no source text.")
+            normalized.append({"order": index, "type": entity_type, "original": original})
+        return normalized
+
+    @staticmethod
+    def normalize_result_entities(data: dict, response_mode: str) -> list[dict]:
+        """Select the strict response normalizer for the requested workflow."""
+        if response_mode == "translation":
+            return BaseAIProvider.normalize_bubbles(data)
+        if response_mode == "extraction":
+            return BaseAIProvider.normalize_extraction_entities(data)
+        raise ValueError(f"Unsupported response mode: {response_mode!r}")
+
 
 class ProviderScaffold(BaseAIProvider):
     """Concrete placeholder for providers listed before their API integration exists.
@@ -177,6 +209,7 @@ class ProviderScaffold(BaseAIProvider):
         token: str = "",
         thinking_level: str = "minimal",
         system_prompt: str = "",
+        response_mode: str = "translation",
     ) -> TranslationResult:
         return TranslationResult(
             status=ProviderStatus.ERROR,

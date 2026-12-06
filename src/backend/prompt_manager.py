@@ -38,11 +38,18 @@ DEFAULT_EXTRACTION_OPTIONS = {
     "sfx": True,
     "sfx_meaning": False,
     "deduplicate_sfx": False,
+    "sfx_english_equivalent": True,
     "narration": True,
     "outside": True,
     "variants": True,
     "subtext": True,
     "r19_mode": False,
+}
+DEFAULT_TRANSLATION_OPTIONS = copy.deepcopy(DEFAULT_EXTRACTION_OPTIONS)
+DEFAULT_TEXT_EXTRACTION_OPTIONS = {
+    "sfx": True,
+    "deduplicate_sfx": False,
+    "narration": True,
 }
 
 
@@ -59,7 +66,9 @@ class PromptManager:
 
         self.user_rules = self._load_file(self.user_rules_file, DEFAULT_USER_RULES)
         self.core_rules = self._load_file(self.core_rules_file, DEFAULT_CORE_RULES)
-        self.options = self._load_options()
+        self.translation_options, self.extraction_options = self._load_options()
+        # Compatibility for callers that still refer to the translation settings.
+        self.options = self.translation_options
 
         # Automatic schema invalidation:
         # Detects outdated cached versions of core_rules.txt from previous studio releases
@@ -108,32 +117,69 @@ class PromptManager:
         except Exception as e:
             logger.error(f"[PROMPT_MANAGER] Error saving core rules: {e}")
 
-    def _load_options(self) -> dict:
-        """Loads optional prompt features while supplying defaults for older installs."""
-        options = copy.deepcopy(DEFAULT_EXTRACTION_OPTIONS)
+    def _load_options(self) -> tuple[dict, dict]:
+        """Load per-workflow options and migrate the legacy flat format."""
+        translation = copy.deepcopy(DEFAULT_TRANSLATION_OPTIONS)
+        extraction = copy.deepcopy(DEFAULT_TEXT_EXTRACTION_OPTIONS)
         if not os.path.exists(self.options_file):
-            return options
+            return translation, extraction
         try:
             with open(self.options_file, "r", encoding="utf-8") as f:
                 loaded = json.load(f)
             if isinstance(loaded, dict):
-                for name in options:
-                    if name in loaded:
-                        options[name] = bool(loaded[name])
+                if "translation" in loaded or "extraction" in loaded:
+                    for name in translation:
+                        if name in loaded.get("translation", {}):
+                            translation[name] = bool(loaded["translation"][name])
+                    for name in extraction:
+                        if name in loaded.get("extraction", {}):
+                            extraction[name] = bool(loaded["extraction"][name])
+                else:
+                    # Old installs used one flat dictionary for both workflows.
+                    for name in translation:
+                        if name in loaded:
+                            translation[name] = bool(loaded[name])
+                    for name in extraction:
+                        if name in loaded:
+                            extraction[name] = bool(loaded[name])
+                    os.makedirs(Paths.CACHE, exist_ok=True)
+                    migrated = self.options_file + ".tmp"
+                    with open(migrated, "w", encoding="utf-8") as f:
+                        json.dump({"translation": translation, "extraction": extraction}, f, indent=2)
+                    os.replace(migrated, self.options_file)
         except Exception as e:
             logger.error(f"[PROMPT_MANAGER] Could not read {self.options_file}: {e}")
-        return options
+        return translation, extraction
 
-    def save_options(self, options: dict):
-        """Persists prompt feature toggles in the cache directory."""
-        self.options = copy.deepcopy(DEFAULT_EXTRACTION_OPTIONS)
-        for name in self.options:
-            if name in options:
-                self.options[name] = bool(options[name])
+    def get_options(self, workflow: str = "translation") -> dict:
+        """Return a copy of options for the selected workflow."""
+        source = self.extraction_options if workflow == "extraction" else self.translation_options
+        return copy.deepcopy(source)
+
+    def save_options(self, options: dict, workflow: str = "translation"):
+        """Persist prompt feature toggles under their workflow-specific key."""
+        if workflow == "extraction":
+            target = copy.deepcopy(DEFAULT_TEXT_EXTRACTION_OPTIONS)
+            for name in target:
+                if name in options:
+                    target[name] = bool(options[name])
+            self.extraction_options = target
+        else:
+            target = copy.deepcopy(DEFAULT_TRANSLATION_OPTIONS)
+            for name in target:
+                if name in options:
+                    target[name] = bool(options[name])
+            self.translation_options = target
+            self.options = self.translation_options
         try:
             os.makedirs(Paths.CACHE, exist_ok=True)
-            with open(self.options_file, "w", encoding="utf-8") as f:
-                json.dump(self.options, f, indent=2)
+            temp_file = self.options_file + ".tmp"
+            with open(temp_file, "w", encoding="utf-8") as f:
+                json.dump({
+                    "translation": self.translation_options,
+                    "extraction": self.extraction_options,
+                }, f, indent=2)
+            os.replace(temp_file, self.options_file)
         except Exception as e:
             logger.error(f"[PROMPT_MANAGER] Error saving prompt options: {e}")
 
@@ -215,8 +261,8 @@ class PromptManager:
             f"- Target language: {tgt_lang} (fluid, natural, high-quality scanlation)"
         )
 
-        active_options = copy.deepcopy(DEFAULT_EXTRACTION_OPTIONS)
-        active_options.update(options if options is not None else self.options)
+        active_options = copy.deepcopy(DEFAULT_TRANSLATION_OPTIONS)
+        active_options.update(options if options is not None else self.translation_options)
         enabled_types = ["bubble"]
         if active_options["narration"]:
             enabled_types.append("narration")
@@ -225,8 +271,17 @@ class PromptManager:
         if active_options["outside"]:
             enabled_types.append("outside")
 
+        sfx_english_equivalent_enabled = (
+            active_options["sfx"]
+            and active_options.get("sfx_english_equivalent", False)
+            and asian_src
+        )
         sfx_rule = (
-            get_sfx_rule_for_target(tgt_lang, asian_src)
+            get_sfx_rule_for_target(
+                tgt_lang,
+                asian_src,
+                include_english_equivalent=sfx_english_equivalent_enabled,
+            )
             if active_options["sfx"] else ""
         )
         sfx_meaning_enabled = active_options["sfx"] and active_options.get("sfx_meaning", False)
@@ -245,7 +300,7 @@ class PromptManager:
             ])
         if active_options["subtext"]:
             schema_fields.append(('"subtext"', '"short note or empty string"'))
-        if active_options["sfx"] and asian_src:
+        if sfx_english_equivalent_enabled:
             schema_fields.append(('"sfx_en"', '"English equivalent for SFX, otherwise empty string"'))
 
         field_lines = [f"    {key}: {value}" for key, value in schema_fields]
@@ -273,6 +328,60 @@ class PromptManager:
         parts.append(self._build_options_block(enabled_types, active_options))
 
         return "\n\n".join(parts)
+
+    def build_extraction_prompt(
+        self,
+        src_lang: str,
+        medium: str,
+        *,
+        options: dict = None,
+    ) -> str:
+        """Build a transcription-only prompt with no target-language fields."""
+        active_options = copy.deepcopy(DEFAULT_TEXT_EXTRACTION_OPTIONS)
+        active_options.update(options if options is not None else self.extraction_options)
+        norm_medium = medium.strip().title() if medium else "Manhwa"
+        medium_order = READING_ORDER.get(norm_medium, READING_ORDER["Manhwa"])
+        entity_types = ["bubble"]
+        if active_options["narration"]:
+            entity_types.append("narration")
+        if active_options["sfx"]:
+            entity_types.append("sfx")
+
+        lines = [
+            "# TEXT EXTRACTION ONLY",
+            "Transcribe the exact visible comic text. Do not translate, paraphrase, correct, or add explanations.",
+            f"[ACTIVE MEDIUM: {norm_medium.upper()}]",
+            f"- Reading order: {medium_order}",
+            f"[SOURCE LANGUAGE: {src_lang}]",
+            f"- Extract these entity types only: {', '.join(entity_types)}.",
+            "- Preserve spelling, punctuation, capitalization, symbols, and line breaks as they appear.",
+            "- Return one entity for each separate visual text unit, in reading order.",
+            "- Ignore watermarks, scanlation/studio credits, logos, URLs, page numbers, and isolated symbols.",
+        ]
+        if not active_options["narration"]:
+            lines.append("- Ignore narration boxes and captions; do not return them.")
+        if not active_options["sfx"]:
+            lines.append("- Ignore sound effects and comic onomatopoeias; do not return them.")
+        elif active_options.get("deduplicate_sfx", False):
+            lines.append(
+                "- If the exact same visible SFX lettering repeats on this page, return it only once. "
+                "Keep distinct SFX and do not merge different lettering."
+            )
+
+        lines.extend([
+            "- Do not extract floating outside text; this mode covers bubbles, narration, and optional SFX only.",
+            "",
+            "OUTPUT: valid JSON only, no markdown, no comments, exactly this shape:",
+            '{"entities": [',
+            '  {',
+            '    "type": "bubble",',
+            '    "original": "exact visible source text"',
+            '  }',
+            ']}',
+            f'"type" must be one of: {", ".join(entity_types)}.',
+            'If the page has no enabled text entities, return {"entities": []}.',
+        ])
+        return "\n".join(lines)
 
     def build_continuity_context(
         self, 

@@ -97,7 +97,12 @@ def is_asian_source(source_text_or_code: str) -> bool:
     )
 
 
-def get_sfx_rule_for_target(target_display_text: str, is_asian_src: bool) -> str:
+def get_sfx_rule_for_target(
+    target_display_text: str,
+    is_asian_src: bool,
+    *,
+    include_english_equivalent: bool = True,
+) -> str:
     """
     Generates localized comic onomatopoeia (SFX) translation instructions.
 
@@ -139,9 +144,10 @@ def get_sfx_rule_for_target(target_display_text: str, is_asian_src: bool) -> str
         "translate it as a concise action descriptor instead."
     )
 
-    if is_asian_src:
+    if is_asian_src and include_english_equivalent:
         rule_lines.append(
-            'In "sfx_en", provide the standard English comic sound equivalent (e.g., THUD, FWOOSH, GLARE).'
+            'For SFX entities only, set "sfx_en" to the standard English comic sound equivalent '
+            '(e.g., THUD, FWOOSH, GLARE); omit this field from every other entity type.'
         )
 
     return " ".join(rule_lines)

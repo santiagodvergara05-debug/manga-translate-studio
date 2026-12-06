@@ -94,6 +94,10 @@ def build():
         "--hidden-import=src.backend.providers.deepseek_provider",
         "--hidden-import=src.backend.credential_manager",
         "--hidden-import=src.backend.prompt_manager",
+        "--hidden-import=docx",
+        "--hidden-import=lxml",
+        "--hidden-import=src.backend.translation_script",
+        "--hidden-import=src.backend.exporting.word",
         "main.py"
     ]
 

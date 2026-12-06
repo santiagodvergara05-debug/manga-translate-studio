@@ -18,6 +18,8 @@
 
 MTS sends page images for multimodal analysis without a separate OCR stage. It identifies dialogue, narration, floating text, and comic sound effects (SFX), then organizes translations into `.txt` scripts for review and use with [Manga Cleaner Studio](https://github.com/NeTRuNNeRGLiTCH/manga-cleaner).
 
+The 1.7.0 beta also adds a **text extraction only** workflow. It sends a smaller transcription-only JSON schema to the selected AI provider and displays the returned source text in editable page cards. The response JSON is an internal AI exchange format, not a project file or an export format. Extraction results stay in memory for the active session; additional export formats are planned separately.
+
 The interface language is separate from the source and target languages used for manga translation. Ten interface languages are listed in `locales/index.json`; at startup, MTS loads the selected catalog rather than every catalog. If a non-English catalog cannot be verified, the app warns and uses English for that session. See [TRANSLATION.md](TRANSLATION.md) for catalog contribution and verification.
 
 ### <a id="windows-availability"></a>Platform availability
@@ -37,6 +39,7 @@ The current packaged release is available for **Windows**. macOS and Linux suppo
 ## ✨ Key Features
 
 * **Image-based extraction and translation**: Implemented integrations for Google Gemini and Ollama, including local Ollama and compatible cloud endpoints.
+* **Text extraction only**: Transcribe bubbles, narration, and optional SFX without a target language; review and edit source text in page cards during the active session.
 * **Page continuity and script export**: Supplies eligible preceding-page text as context and writes reviewed translations to `.txt` scripts using the Manga Cleaner `<translation>...</translation>` format.
 * **Batch review**: Translates pages sequentially. Completed pages remain available for review while the batch continues; unsent and active pages are protected from editing. Cancellation stops queued work, while an active provider request is allowed to finish.
 * **Request pacing**: LOW, HIGH, and MAX set minimum delays between request starts per provider. Pacing can reduce rate-limit risk but cannot guarantee that a provider will not return HTTP 429.
@@ -91,13 +94,20 @@ Manga Translate Studio/
 │   │   │   └── xai_provider.py        # Unavailable provider scaffold for xAI
 │   │   ├── ai_client.py               # Provider orchestration, request pacing and workers
 │   │   ├── credential_manager.py      # Persistent settings and connection profiles
+│   │   ├── exporting/
+│   │   │   ├── __init__.py            # Shared export document entry point
+│   │   │   ├── document.py             # Read-only snapshot of page text for export
+│   │   │   ├── plain_text.py           # Normal TXT renderer
+│   │   │   └── word.py                 # Word DOCX renderer
 │   │   ├── languages.py               # Supported languages and localized SFX directives
 │   │   ├── prompt_manager.py          # Prompt construction, options and continuity context
-│   │   ├── translator.py              # Translation UI, prompt configuration and script engine
+│   │   ├── translation_script.py      # Manga Cleaner TXT parsing and synchronization
+│   │   ├── translator.py              # Translation UI, prompt configuration and workflow
 │   │   └── usage_manager.py           # Pricing, usage history, cache data and Gemini RPD state
 │   ├── frontend/
 │   │   ├── api_settings.py            # Provider, connection profile and model settings dialog
 │   │   ├── canvas.py                  # Image viewport, scrolling and Ctrl/Alt+wheel zoom
+│   │   ├── export_dialog.py           # Export format and content selection dialog
 │   │   ├── help_system.py             # In-app guide for navigation, prompts and usage
 │   │   ├── main_window.py             # Main UI, batch workflow, pacing and RPD controls
 │   │   ├── project_reset.py           # Project/session reset and memory cleanup
@@ -118,6 +128,8 @@ Manga Translate Studio/
 ├── TRANSLATION.md                     # UI localization and catalog verification guide
 ├── CHANGELOG_1.6.0.md                 # Detailed changes in version 1.6.0
 ├── TECHNICAL_AUDIT_1.6.0.md           # Maintenance audit and follow-up notes
+├── NOTAS_DEL_PARCHE_1.7.0.md          # Accumulated notes for version 1.7.0
+├── TECHNICAL_AUDIT_1.7.0.md           # 1.7.0 technical audit and validation notes
 ├── generate_icons.py                  # Application icon generation utility
 ├── LICENSE                            # Apache License 2.0
 ├── main.py                            # Application entry point
