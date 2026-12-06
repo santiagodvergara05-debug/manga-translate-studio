@@ -260,6 +260,8 @@
   "translator.please_provide_a_series_title": "يرجى إدخال عنوان السلسلة.",
   "translator.real_join": "⚡ الفعلي: {join}",
   "translator.restore_defaults": "استعادة الإعدادات الافتراضية",
+  "translator.copy_to_clipboard": "نسخ إلى الحافظة",
+  "translator.prompt_copied_to_clipboard": "تم نسخ التوجيه إلى الحافظة",
   "translator.root_translations": "📁 [الجذر] translations/",
   "translator.rules": "⚙ القواعد",
   "translator.rules_saved": "تم حفظ القواعد",
@@ -355,6 +357,8 @@
   "widgets.state_waiting": "في الانتظار",
   "widgets.state_processing": "قيد المعالجة",
   "widgets.state_updating": "قيد التحديث",
+  "translator.option_vertical_text_title": "النص الأصلي مكتوب في أعمدة عمودية",
+  "translator.option_vertical_text_description": "فعّل هذا الخيار فقط عندما يكون النص الأصلي مرتبًا بوضوح في أعمدة عمودية. يغيّر ترتيب قراءة الأحرف، ولا يغيّر ترتيب اللوحات.",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "meta.translation_source_sha256": "e1323611e51bf79b335c4b19584ae6c4e8c15ea14f2a1c569c793d6889685440"
 }

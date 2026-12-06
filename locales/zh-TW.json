@@ -260,6 +260,8 @@
   "translator.please_provide_a_series_title": "請輸入作品標題。",
   "translator.real_join": "⚡ 實際：{join}",
   "translator.restore_defaults": "還原預設值",
+  "translator.copy_to_clipboard": "複製到剪貼簿",
+  "translator.prompt_copied_to_clipboard": "提示詞已複製到剪貼簿",
   "translator.root_translations": "📁 [根目錄] translations/",
   "translator.rules": "⚙ 規則",
   "translator.rules_saved": "規則已儲存",
@@ -355,6 +357,8 @@
   "widgets.state_waiting": "等待中",
   "widgets.state_processing": "處理中",
   "widgets.state_updating": "更新中",
+  "translator.option_vertical_text_title": "原文為直排文字",
+  "translator.option_vertical_text_description": "僅在原文明顯以直欄排列時啟用。此選項只會改變字元的閱讀順序，不會改變分格的順序。",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "meta.translation_source_sha256": "e1323611e51bf79b335c4b19584ae6c4e8c15ea14f2a1c569c793d6889685440"
 }

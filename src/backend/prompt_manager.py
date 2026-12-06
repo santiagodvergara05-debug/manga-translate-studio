@@ -35,6 +35,7 @@ RULES
 
 DEFAULT_USER_RULES = ""
 DEFAULT_EXTRACTION_OPTIONS = {
+    "vertical_text": False,
     "sfx": True,
     "sfx_meaning": False,
     "deduplicate_sfx": False,
@@ -47,6 +48,7 @@ DEFAULT_EXTRACTION_OPTIONS = {
 }
 DEFAULT_TRANSLATION_OPTIONS = copy.deepcopy(DEFAULT_EXTRACTION_OPTIONS)
 DEFAULT_TEXT_EXTRACTION_OPTIONS = {
+    "vertical_text": False,
     "sfx": True,
     "deduplicate_sfx": False,
     "narration": True,
@@ -263,6 +265,12 @@ class PromptManager:
 
         active_options = copy.deepcopy(DEFAULT_TRANSLATION_OPTIONS)
         active_options.update(options if options is not None else self.translation_options)
+        vertical_text_block = (
+            "[SOURCE TEXT ORIENTATION: VERTICAL COLUMNS]\n"
+            "- For source text visibly arranged in vertical columns, read each column top-to-bottom, then continue with the next column to the left.\n"
+            "- Apply this only to visibly vertical text. Do not change the panel or bubble order defined by ACTIVE MEDIUM."
+            if active_options.get("vertical_text", False) else ""
+        )
         enabled_types = ["bubble"]
         if active_options["narration"]:
             enabled_types.append("narration")
@@ -321,10 +329,14 @@ class PromptManager:
         parts = [self.core_rules]
         if sfx_rule:
             parts.append(sfx_rule)
-        parts.extend([medium_block, lang_block, schema_block])
+        parts.append(medium_block)
+        if vertical_text_block:
+            parts.append(vertical_text_block)
+        parts.append(lang_block)
         active_user_rules = self.user_rules if user_rules is None else user_rules
         if active_user_rules.strip():
             parts.append(f"# USER RULES\n{active_user_rules.strip()}")
+        parts.append(schema_block)
         parts.append(self._build_options_block(enabled_types, active_options))
 
         return "\n\n".join(parts)
@@ -352,12 +364,20 @@ class PromptManager:
             "Transcribe the exact visible comic text. Do not translate, paraphrase, correct, or add explanations.",
             f"[ACTIVE MEDIUM: {norm_medium.upper()}]",
             f"- Reading order: {medium_order}",
+        ]
+        if active_options.get("vertical_text", False):
+            lines.extend([
+                "[SOURCE TEXT ORIENTATION: VERTICAL COLUMNS]",
+                "- For source text visibly arranged in vertical columns, read each column top-to-bottom, then continue with the next column to the left.",
+                "- Apply this only to visibly vertical text. Do not change the panel or bubble order defined by ACTIVE MEDIUM.",
+            ])
+        lines.extend([
             f"[SOURCE LANGUAGE: {src_lang}]",
             f"- Extract these entity types only: {', '.join(entity_types)}.",
             "- Preserve spelling, punctuation, capitalization, symbols, and line breaks as they appear.",
             "- Return one entity for each separate visual text unit, in reading order.",
             "- Ignore watermarks, scanlation/studio credits, logos, URLs, page numbers, and isolated symbols.",
-        ]
+        ])
         if not active_options["narration"]:
             lines.append("- Ignore narration boxes and captions; do not return them.")
         if not active_options["sfx"]:

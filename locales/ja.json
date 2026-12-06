@@ -260,6 +260,8 @@
   "translator.please_provide_a_series_title": "作品タイトルを入力してください。",
   "translator.real_join": "⚡ 実測: {join}",
   "translator.restore_defaults": "既定値に戻す",
+  "translator.copy_to_clipboard": "クリップボードにコピー",
+  "translator.prompt_copied_to_clipboard": "プロンプトをクリップボードにコピーしました",
   "translator.root_translations": "📁 [ルート] translations/",
   "translator.rules": "⚙ ルール",
   "translator.rules_saved": "ルールを保存しました",
@@ -355,6 +357,8 @@
   "widgets.state_waiting": "待機中",
   "widgets.state_processing": "処理中",
   "widgets.state_updating": "更新中",
+  "translator.option_vertical_text_title": "原文が縦書き",
+  "translator.option_vertical_text_description": "原文が縦の列に配置されている場合のみ有効にしてください。文字の読み順だけを変え、コマの順序は変えません。",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "meta.translation_source_sha256": "e1323611e51bf79b335c4b19584ae6c4e8c15ea14f2a1c569c793d6889685440"
 }

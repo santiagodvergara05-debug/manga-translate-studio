@@ -260,6 +260,8 @@
   "translator.please_provide_a_series_title": "작품 제목을 입력하세요.",
   "translator.real_join": "⚡ 실제: {join}",
   "translator.restore_defaults": "기본값 복원",
+  "translator.copy_to_clipboard": "클립보드에 복사",
+  "translator.prompt_copied_to_clipboard": "프롬프트를 클립보드에 복사했습니다",
   "translator.root_translations": "📁 [루트] translations/",
   "translator.rules": "⚙ 규칙",
   "translator.rules_saved": "규칙 저장됨",
@@ -355,6 +357,8 @@
   "widgets.state_waiting": "대기 중",
   "widgets.state_processing": "처리 중",
   "widgets.state_updating": "업데이트 중",
+  "translator.option_vertical_text_title": "원문이 세로쓰기임",
+  "translator.option_vertical_text_description": "원문이 세로 열로 배열된 것이 명확할 때만 켜세요. 글자 읽기 순서만 바꾸며 말풍선이나 컷의 순서는 바꾸지 않습니다.",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "meta.translation_source_sha256": "e1323611e51bf79b335c4b19584ae6c4e8c15ea14f2a1c569c793d6889685440"
 }

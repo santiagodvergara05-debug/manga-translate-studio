@@ -260,6 +260,8 @@
   "translator.please_provide_a_series_title": "请输入作品标题。",
   "translator.real_join": "⚡ 实际：{join}",
   "translator.restore_defaults": "恢复默认设置",
+  "translator.copy_to_clipboard": "复制到剪贴板",
+  "translator.prompt_copied_to_clipboard": "提示词已复制到剪贴板",
   "translator.root_translations": "📁 [根目录] translations/",
   "translator.rules": "⚙ 规则",
   "translator.rules_saved": "规则已保存",
@@ -355,6 +357,8 @@
   "widgets.state_waiting": "等待中",
   "widgets.state_processing": "处理中",
   "widgets.state_updating": "更新中",
+  "translator.option_vertical_text_title": "原文为竖排文字",
+  "translator.option_vertical_text_description": "仅当原文清晰地按竖列排列时启用。此选项只改变字符的阅读顺序，不改变画格的顺序。",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "meta.translation_source_sha256": "e1323611e51bf79b335c4b19584ae6c4e8c15ea14f2a1c569c793d6889685440"
 }

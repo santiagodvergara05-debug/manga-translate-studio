@@ -261,6 +261,8 @@
   "translator.please_provide_a_series_title": "Please provide a series title.",
   "translator.real_join": "⚡ Real: {join}",
   "translator.restore_defaults": "Restore Defaults",
+  "translator.copy_to_clipboard": "Copy to Clipboard",
+  "translator.prompt_copied_to_clipboard": "Prompt copied to clipboard",
   "translator.root_translations": "📁 [Root] translations/",
   "translator.rules": "⚙ Rules",
   "translator.rules_saved": "Rules Saved",
@@ -355,5 +357,7 @@
   "widgets.state_safety": "Safety blocked",
   "widgets.state_waiting": "Waiting",
   "widgets.state_processing": "Processing",
-  "widgets.state_updating": "Updating"
+  "widgets.state_updating": "Updating",
+  "translator.option_vertical_text_title": "Source text is arranged in vertical columns",
+  "translator.option_vertical_text_description": "Enable only when the source lettering is visibly arranged in vertical columns. This changes character reading order, not panel order."
 }

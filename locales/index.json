@@ -7,8 +7,8 @@
     "es": {
       "english_name": "Spanish",
       "native_name": "Español",
-      "verified_source_sha256": "02f9767a1ec0ffc26786f756a8427ddc7c609dd1533d0825aa1fec008894b625",
-      "catalog_sha256": "9e40007b722e796fcf05dbc9447e1607e8901279f50fe980a64d92875186a7c3"
+      "verified_source_sha256": "5045ae54f00ff372dc361d02ae276da68bb725b8ec144df5475670f4904363c4",
+      "catalog_sha256": "0de90fbaebc72bd17c72d0507b6e7c85a12a4a3e5e60d658e265957a52ec279f"
     },
     "pt-BR": {
       "english_name": "Portuguese (Brazil)",
@@ -60,5 +60,5 @@
     }
   },
   "schema_version": 1,
-  "source_catalog_sha256": "02f9767a1ec0ffc26786f756a8427ddc7c609dd1533d0825aa1fec008894b625"
+  "source_catalog_sha256": "5045ae54f00ff372dc361d02ae276da68bb725b8ec144df5475670f4904363c4"
 }

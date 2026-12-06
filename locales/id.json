@@ -260,6 +260,8 @@
   "translator.please_provide_a_series_title": "Masukkan judul seri.",
   "translator.real_join": "⚡ Aktual: {join}",
   "translator.restore_defaults": "Pulihkan Bawaan",
+  "translator.copy_to_clipboard": "Salin ke Papan Klip",
+  "translator.prompt_copied_to_clipboard": "Prompt disalin ke papan klip",
   "translator.root_translations": "📁 [Akar] translations/",
   "translator.rules": "⚙ Aturan",
   "translator.rules_saved": "Aturan Tersimpan",
@@ -355,6 +357,8 @@
   "widgets.state_waiting": "Menunggu",
   "widgets.state_processing": "Memproses",
   "widgets.state_updating": "Memperbarui",
+  "translator.option_vertical_text_title": "Teks sumber tersusun dalam kolom vertikal",
+  "translator.option_vertical_text_description": "Aktifkan hanya jika tulisan sumber terlihat tersusun dalam kolom vertikal. Opsi ini mengubah urutan baca karakter, bukan urutan panel.",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "meta.translation_source_sha256": "e1323611e51bf79b335c4b19584ae6c4e8c15ea14f2a1c569c793d6889685440"
 }

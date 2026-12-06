@@ -241,3 +241,23 @@ Este apartado deja el punto de continuación para retomar el trabajo en el mismo
 
 - Se quitó la dependencia de `has_notes` para habilitar los toggles en TXT normal y DOCX. Los toggles pueden activarse aunque el contenido actual no incluya notas; los renderizadores solo escriben notas no vacías. Manga Cleaner los desmarca y deshabilita; modo extracción los oculta.
 - Pendiente de confirmar en GUI que marcan/desmarcan al hacer clic y que TXT/DOCX no agregan líneas vacías cuando no hay notas.
+
+### Toggle de orientación vertical del texto — Beta 2
+
+- Se añadió `vertical_text` con valor predeterminado `false` a las preferencias de traducción y extracción. El cargador de opciones existente conserva la compatibilidad con archivos antiguos: la clave ausente mantiene el valor predeterminado apagado.
+- `build_full_prompt()` y `build_extraction_prompt()` solo añaden las instrucciones de columnas verticales cuando la opción del flujo activo está habilitada. Se insertan después de `[ACTIVE MEDIUM]`; las reglas de medio y `DEFAULT_CORE_RULES` no se modifican.
+- La instrucción cambia únicamente el orden de lectura de caracteres dentro de texto visualmente vertical; especifica de arriba abajo por columna y de derecha a izquierda entre columnas, y prohíbe alterar el orden de paneles/globos.
+- **Pendiente crítico de ejecución:** validar que los diez catálogos JSON cargan y que la aprobación estructural/fingerprints se actualiza mediante `tools/check_locales.py --approve`; probar guardado independiente por flujo, restauración de defaults y comparación de prompt apagado/encendido. No se ejecutó el verificador ni la aplicación en esta iteración.
+- Las traducciones añadidas a los catálogos se consideran provisionales hasta su revisión humana en contexto; no cambiar los estados de auditoría humana de `TRANSLATION.md`.
+
+### Jerarquía de USER RULES y copia del prompt — Beta 2
+
+- `build_full_prompt()` ahora ordena los bloques como: reglas base, SFX, medio/orientación, idiomas, USER RULES, esquema JSON y opciones activas. El esquema y las opciones se mantienen después de las reglas personalizadas para proteger el contrato de salida y la selección de toggles.
+- El botón de copia está activo únicamente en la pestaña de prompt y usa `QApplication.clipboard()` sobre el texto de la vista previa, evitando reconstruir un prompt distinto al mostrado. El aviso verde de éxito aparece después de copiar y se oculta al cambiar a otra pestaña.
+- Se agregaron las cadenas del botón y la confirmación de copiado a los diez catálogos. **Pendiente crítico:** aprobar las huellas con `tools/check_locales.py --approve`; no se editaron hashes a mano.
+- Confirmar en GUI la posición del botón, su estado habilitado/deshabilitado al cambiar de pestaña, el ciclo de visibilidad del aviso y que el portapapeles recibe el prompt actualizado después de modificar opciones o USER RULES.
+
+### Restablecer scroll de entidades al cambiar página — Beta 2
+
+- `TranslatorPanel.load_page_state()` reinicia el `verticalScrollBar` del área de tarjetas al mínimo antes y después de reconstruir las entidades; el segundo reinicio se difiere al siguiente ciclo del event loop para que Qt haya actualizado el layout y el rango del scrollbar.
+- El estado de desplazamiento del canvas no se toca. Pendiente de comprobar en GUI al alternar páginas con listas largas y con distinta cantidad de tarjetas.

@@ -260,6 +260,8 @@
   "translator.please_provide_a_series_title": "Veuillez saisir un titre de série.",
   "translator.real_join": "⚡ Réel : {join}",
   "translator.restore_defaults": "Rétablir les valeurs par défaut",
+  "translator.copy_to_clipboard": "Copier dans le presse-papiers",
+  "translator.prompt_copied_to_clipboard": "Prompt copié dans le presse-papiers",
   "translator.root_translations": "📁 [Racine] translations/",
   "translator.rules": "⚙ Règles",
   "translator.rules_saved": "Règles enregistrées",
@@ -355,6 +357,8 @@
   "widgets.state_waiting": "En attente",
   "widgets.state_processing": "En cours",
   "widgets.state_updating": "Mise à jour",
+  "translator.option_vertical_text_title": "Texte source en colonnes verticales",
+  "translator.option_vertical_text_description": "Activez cette option uniquement si le texte source est visiblement disposé en colonnes verticales. Elle modifie l’ordre de lecture des caractères, pas celui des cases.",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "meta.translation_source_sha256": "e1323611e51bf79b335c4b19584ae6c4e8c15ea14f2a1c569c793d6889685440"
 }

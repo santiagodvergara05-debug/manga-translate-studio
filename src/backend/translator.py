@@ -9,9 +9,9 @@ parsing and persistence live in ``translation_script.py``.
 import os
 import re
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, 
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QMessageBox, QComboBox, QLineEdit, QScrollArea,
     QFrame, QDialog, QTextEdit, QPlainTextEdit, QTabWidget, QCheckBox
 )
@@ -155,6 +155,12 @@ class RulesDialog(QDialog):
             self.option_details[key] = detail
             checkbox.toggled.connect(self._update_prompt_preview)
 
+        add_option(
+            options_layout,
+            "vertical_text",
+            tr("translator.option_vertical_text_title"),
+            tr("translator.option_vertical_text_description"),
+        )
         add_option(options_layout, *option_specs[0])
 
         # Draw the SFX-only settings as child branches so their dependency is visible.
@@ -206,6 +212,11 @@ class RulesDialog(QDialog):
         btn_row = QHBoxLayout()
         self.btn_restore = QPushButton(tr("translator.restore_defaults"))
         self.btn_restore.clicked.connect(self._restore_defaults)
+        self.btn_copy_prompt = QPushButton(tr("translator.copy_to_clipboard"))
+        self.btn_copy_prompt.clicked.connect(self._copy_prompt_to_clipboard)
+        self.lbl_prompt_copied = QLabel(tr("translator.prompt_copied_to_clipboard"))
+        self.lbl_prompt_copied.setStyleSheet("color: #00e676; font-size: 10px; font-weight: bold;")
+        self.lbl_prompt_copied.hide()
         btn_save = QPushButton(tr("translator.save_rules_to_disk"))
         btn_save.setObjectName("PrimaryBtn")
         btn_save.setStyleSheet("background-color: #00d2ff; color: black; font-weight: bold; padding: 6px 16px;")
@@ -214,6 +225,8 @@ class RulesDialog(QDialog):
         btn_cancel.clicked.connect(self.reject)
 
         btn_row.addWidget(self.btn_restore)
+        btn_row.addWidget(self.btn_copy_prompt)
+        btn_row.addWidget(self.lbl_prompt_copied)
         btn_row.addStretch()
         btn_row.addWidget(btn_cancel)
         btn_row.addWidget(btn_save)
@@ -282,6 +295,14 @@ class RulesDialog(QDialog):
 
     def _update_restore_button(self, tab_index: int):
         self.btn_restore.setEnabled(tab_index != 2)
+        self.btn_copy_prompt.setEnabled(tab_index == 2)
+        if tab_index != 2:
+            self.lbl_prompt_copied.hide()
+
+    def _copy_prompt_to_clipboard(self):
+        """Copies the exact read-only prompt preview to the system clipboard."""
+        QApplication.clipboard().setText(self.txt_prompt_preview.toPlainText())
+        self.lbl_prompt_copied.show()
 
     def _restore_defaults(self):
         """Restores defaults for the currently selected editable settings tab."""
@@ -831,6 +852,7 @@ class TranslatorPanel(QWidget):
 
     def load_page_state(self, path: str):
         """Populates the dialogue cards for the page currently loaded in the main viewer."""
+        self._reset_bubble_list_scroll()
         if not self.show_token_usage(self.page_token_usage.get(path, {})):
             self.update_token_estimate(path)
         if self.is_extraction_mode:
@@ -845,6 +867,12 @@ class TranslatorPanel(QWidget):
             self.populate_bubble_editor([])
         if self.mw.is_batching:
             self.set_page_audit_blocked(self.mw.is_page_blocked_by_batch(path))
+        QTimer.singleShot(0, self._reset_bubble_list_scroll)
+
+    def _reset_bubble_list_scroll(self):
+        """Return the text-entity list to its first card after changing pages."""
+        scrollbar = self.scroll.verticalScrollBar()
+        scrollbar.setValue(scrollbar.minimum())
 
     def save_current_page_editor(self):
         """Saves values from the active bubble editor cards into in-memory maps."""

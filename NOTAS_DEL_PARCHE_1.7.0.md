@@ -12,7 +12,7 @@ Documento acumulativo de cambios de desarrollo para Manga Translate Studio 1.7.0
 - Se añadieron los textos de esta opción a los diez catálogos de interfaz.
 - Se corrigió la duplicación visual del control de equivalente inglés. La casilla se estaba creando dentro del grupo de SFX y también como opción independiente; la segunda instancia hacía que se guardara un estado distinto del que se cambiaba en la primera.
 - Se corrigieron los índices de pestaña usados para refrescar la vista previa del prompt y restaurar las opciones predeterminadas.
-- Se actualizó el identificador de versión de desarrollo a `1.7.0 BETA 1`.
+- En Beta 1, el identificador de versión de desarrollo se actualizó a `1.7.0 BETA 1`.
 
 ### Pendiente de comprobar
 
@@ -21,6 +21,27 @@ Documento acumulativo de cambios de desarrollo para Manga Translate Studio 1.7.0
 - Confirmar que el control solo se habilita al seleccionar coreano, japonés o chino como idioma de origen, y comprobar la vista previa para esos idiomas y para otro idioma.
 - Ejecutar la validación oficial de catálogos con `python tools/check_locales.py --release` cuando el entorno de Python esté disponible.
 - Revisar el control corregido en la aplicación después de reiniciarla.
+
+## Beta 2
+
+### Implementado
+
+- Se añadió el toggle **Texto fuente en columnas verticales**, independiente del medio Manga/Manhwa/Manhua y apagado por defecto. Solo se añade al prompt cuando está activo.
+- El prompt distingue ahora el orden de lectura de paneles definido por el medio de la orientación de los caracteres: para texto visible en columnas verticales, indica leer cada columna de arriba abajo y continuar hacia la izquierda. No fuerza esta orientación por seleccionar un medio.
+- La preferencia se guarda por separado para los flujos de traducción y extracción en `prompt_options.json`.
+- Se añadieron título y descripción del toggle a los catálogos de interfaz existentes. Los catálogos no ingleses conservan su estado de auditoría humana previo; no se han marcado como revisados por esta función.
+- Se reordenó el prompt de traducción: USER RULES aparece después del medio, la orientación y los idiomas, pero antes del esquema JSON y de las opciones activas, que conservan prioridad.
+- Se añadió **Copiar al portapapeles** junto a **Restaurar valores predeterminados**. Se habilita al abrir la pestaña de prompt y copia el contenido exacto de la vista previa. El aviso visible de confirmación aparece al copiar y se oculta al cambiar a otra pestaña. Las etiquetas asociadas se añadieron a los catálogos de interfaz.
+- Al cambiar de página, la lista desplazable de entidades de texto ahora vuelve al inicio; el desplazamiento del canvas conserva su comportamiento independiente.
+
+### Pendiente de comprobar
+
+- Confirmar en la interfaz que el toggle aparece en traducción y extracción, inicia apagado y persiste por separado en ambos flujos.
+- Comparar la vista previa del prompt con el toggle apagado/encendido en Manga, Manhwa y Manhua; comprobar que se mantienen intactas las instrucciones de orden del medio.
+- Confirmar la jerarquía visual del prompt, que el botón copia el prompt completo (incluidas las USER RULES actuales) y que el aviso aparece tras copiar y desaparece al cambiar de pestaña.
+- Confirmar al navegar entre páginas que la lista derecha vuelve a su primera tarjeta, también con páginas que tienen distinta cantidad de entidades.
+- Probar una página con texto claramente dispuesto en columnas verticales y otra con texto horizontal, incluidas páginas localizadas, para confirmar que el modelo no reordena paneles ni interpreta el toggle como una regla universal para el medio.
+- Ejecutar `python tools/check_locales.py --release` y revisar las traducciones en contexto cuando se pruebe la app.
 
 ## Ideas y cambios fuera del roadmap
 
