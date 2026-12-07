@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 
 from src.backend.translation_script import TranslationScriptEngine
 from src.utils.config import Config
+from src.utils.i18n import tr
 
 
 class ExportDialog(QDialog):
@@ -20,7 +21,7 @@ class ExportDialog(QDialog):
         export_directory="", extraction_mode=False, parent=None,
     ):
         super().__init__(parent)
-        self.setWindowTitle("Exportar texto")
+        self.setWindowTitle(tr("export_dialog.title"))
         self.setMinimumWidth(640)
         self.setStyleSheet(f"background-color: {Config.COLOR_PANEL}; color: {Config.COLOR_TEXT};")
         self.export_format = "plain_text"
@@ -29,14 +30,14 @@ class ExportDialog(QDialog):
         self.export_directory = export_directory
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Formato de exportación"))
+        layout.addWidget(QLabel(tr("export_dialog.format")))
         row = QHBoxLayout()
         self.format_buttons = {}
         formats = (
-            ("manga_cleaner", "TXT (Manga Cleaner)"),
-            ("plain_text", "TXT normal"),
-            ("docx", "Word (.docx)"),
-            ("pdf", "PDF (próximamente)"),
+            ("manga_cleaner", tr("export_dialog.format_manga_cleaner")),
+            ("plain_text", tr("export_dialog.format_plain_text")),
+            ("docx", tr("export_dialog.format_word")),
+            ("pdf", tr("export_dialog.format_pdf_coming_soon")),
         )
         for key, label in formats:
             button = QPushButton(label)
@@ -51,22 +52,24 @@ class ExportDialog(QDialog):
             button.clicked.connect(lambda _checked=False, fmt=key: self._select_format(fmt))
         self.format_buttons["manga_cleaner"].setEnabled(has_translations)
         self.format_buttons["manga_cleaner"].setToolTip(
-            "Requiere traducciones para exportar al formato de Manga Cleaner."
+            tr("export_dialog.manga_cleaner_requires_translation")
             if not has_translations else ""
         )
         self.format_buttons["pdf"].setEnabled(False)
         if self.extraction_mode:
             self.format_buttons["manga_cleaner"].setEnabled(False)
-            self.format_buttons["manga_cleaner"].setToolTip("Manga Cleaner requiere texto traducido.")
+            self.format_buttons["manga_cleaner"].setToolTip(
+                tr("export_dialog.manga_cleaner_requires_translated_text")
+            )
         layout.addLayout(row)
 
-        content_group = QGroupBox("Contenido")
+        content_group = QGroupBox(tr("export_dialog.content"))
         content_layout = QHBoxLayout(content_group)
-        self.original_radio = QRadioButton("Original")
-        self.translation_radio = QRadioButton("Traducción")
-        self.both_radio = QRadioButton("Ambos")
+        self.original_radio = QRadioButton(tr("export_dialog.original"))
+        self.translation_radio = QRadioButton(tr("export_dialog.translation"))
+        self.both_radio = QRadioButton(tr("export_dialog.both"))
         self.both_radio.setChecked(True)
-        self.extracted_text_label = QLabel("Texto extraído")
+        self.extracted_text_label = QLabel(tr("export_dialog.extracted_text"))
         self.extracted_text_label.hide()
         self.translation_radio.setEnabled(has_translations)
         self.both_radio.setEnabled(has_translations)
@@ -76,19 +79,19 @@ class ExportDialog(QDialog):
         layout.addWidget(content_group)
 
         folder_row = QHBoxLayout()
-        folder_row.addWidget(QLabel("Carpeta de destino:"))
+        folder_row.addWidget(QLabel(tr("export_dialog.destination_folder")))
         self.folder_edit = QLineEdit(self.export_directory)
         self.folder_edit.setReadOnly(True)
         folder_row.addWidget(self.folder_edit, 1)
         self.browse_folder_button = QPushButton("…")
         self.browse_folder_button.setFixedWidth(34)
-        self.browse_folder_button.setToolTip("Elegir carpeta de destino")
+        self.browse_folder_button.setToolTip(tr("export_dialog.choose_destination_folder"))
         self.browse_folder_button.clicked.connect(self._choose_export_directory)
         folder_row.addWidget(self.browse_folder_button)
         layout.addLayout(folder_row)
 
-        self.subtext_check = QCheckBox("Incluir subtexto")
-        self.sfx_meaning_check = QCheckBox("Incluir significado de efectos de sonido")
+        self.subtext_check = QCheckBox(tr("export_dialog.include_subtext"))
+        self.sfx_meaning_check = QCheckBox(tr("export_dialog.include_sfx_meaning"))
         self.subtext_check.setEnabled(True)
         self.sfx_meaning_check.setEnabled(True)
         layout.addWidget(self.subtext_check)
@@ -104,14 +107,14 @@ class ExportDialog(QDialog):
         self.project_metadata = QWidget()
         metadata_layout = QVBoxLayout(self.project_metadata)
         metadata_layout.setContentsMargins(0, 6, 0, 0)
-        metadata_layout.addWidget(QLabel("Datos del proyecto"))
+        metadata_layout.addWidget(QLabel(tr("export_dialog.project_data")))
         row_title = QHBoxLayout()
-        row_title.addWidget(QLabel("Serie / carpeta del proyecto:"))
+        row_title.addWidget(QLabel(tr("export_dialog.series_project_folder")))
         self.series_title_edit = QLineEdit(project_defaults[0])
         row_title.addWidget(self.series_title_edit, 1)
         metadata_layout.addLayout(row_title)
         row_chapter = QHBoxLayout()
-        row_chapter.addWidget(QLabel("Capítulo:"))
+        row_chapter.addWidget(QLabel(tr("export_dialog.chapter")))
         self.chapter_edit = QLineEdit(project_defaults[1])
         row_chapter.addWidget(self.chapter_edit, 1)
         metadata_layout.addLayout(row_chapter)
@@ -122,8 +125,11 @@ class ExportDialog(QDialog):
         self.filename_preview.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-style: italic;")
         layout.addWidget(self.filename_preview)
 
-        layout.addWidget(QLabel("El PDF quedará disponible en una fase posterior."))
+        self.pdf_notice = QLabel(tr("export_dialog.pdf_available_later"))
+        layout.addWidget(self.pdf_notice)
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Save).setText(tr("export_dialog.save"))
+        buttons.button(QDialogButtonBox.Cancel).setText(tr("export_dialog.cancel"))
         buttons.accepted.connect(self._accept_export)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -135,11 +141,13 @@ class ExportDialog(QDialog):
         filename = TranslationScriptEngine.build_filename(
             self.series_title_edit.text(), self.chapter_edit.text(), extension
         )
-        self.filename_preview.setText(f"Nombre de archivo: {filename}")
+        self.filename_preview.setText(
+            tr("export_dialog.filename_preview", filename=filename)
+        )
 
     def _choose_export_directory(self):
         directory = QFileDialog.getExistingDirectory(
-            self, "Elegir carpeta de destino", self.export_directory
+            self, tr("export_dialog.choose_destination_folder"), self.export_directory
         )
         if directory:
             self.export_directory = directory
@@ -147,7 +155,11 @@ class ExportDialog(QDialog):
 
     def _accept_export(self):
         if not self.series_title_edit.text().strip():
-            QMessageBox.warning(self, "Datos incompletos", "Escribe el título de la serie.")
+            QMessageBox.warning(
+                self,
+                tr("export_dialog.incomplete_data"),
+                tr("export_dialog.enter_series_title"),
+            )
             self.series_title_edit.setFocus()
             return
         self.accept()

@@ -24,6 +24,17 @@ QMainWindow, QWidget {
     border: none;
 }
 
+#HeaderMetricCard {
+    background-color: #0b0b0e;
+    border: 1px solid #1c1c22;
+    border-radius: 3px;
+}
+
+#HeaderMetricCard QLabel {
+    background-color: transparent;
+    border: none;
+}
+
 #SidePanel {
     background-color: #0f0f13;
     border: 1px solid #1c1c22;

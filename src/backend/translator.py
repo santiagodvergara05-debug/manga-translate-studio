@@ -346,6 +346,8 @@ class TranslatorPanel(QWidget):
         self.page_language_pairs = {}
         self.pending_language_pairs = {}
         self.response_mode = "translation"
+        self.reading_mode = False
+        self.configuration_hidden = False
         self.page_extraction_data = {}
         self.translations_root = get_user_setting("translations_root", Paths.TRANSLATIONS)
         if not isinstance(self.translations_root, str) or not self.translations_root.strip():
@@ -429,6 +431,9 @@ class TranslatorPanel(QWidget):
             return
         if hasattr(self, "current_bubbles_widgets"):
             self.save_current_page_editor()
+        next_response_mode = self.workflow_mode_combo.currentData() or "translation"
+        if next_response_mode == "extraction" and self.reading_mode:
+            self.btn_read_mode.setChecked(False)
         self.response_mode = self.workflow_mode_combo.currentData() or "translation"
         self._sync_workflow_ui()
         if not self._loading_config:
@@ -441,6 +446,7 @@ class TranslatorPanel(QWidget):
     def _sync_workflow_ui(self):
         """Show only controls belonging to the active workflow."""
         extraction = self.response_mode == "extraction"
+        self.btn_read_mode.setEnabled(not extraction)
         self.lbl_to.setVisible(not extraction)
         self.tgt_lang_combo.setVisible(not extraction)
         self.btn_add_bubble.setVisible(not extraction)
@@ -459,6 +465,48 @@ class TranslatorPanel(QWidget):
             tr("translator.extracted_source_entities") if extraction
             else tr("translator.2_detected_text_entities_variants")
         )
+        self._apply_reading_mode_to_cards()
+
+    def _set_configuration_hidden(self, hidden: bool):
+        """Collapse or reveal provider and translation settings without changing them."""
+        self.configuration_hidden = bool(hidden)
+        self.config_panel.setVisible(not self.configuration_hidden)
+        self.btn_hide_config.setText(
+            tr("translator.show_configuration")
+            if self.configuration_hidden
+            else tr("translator.hide_configuration")
+        )
+
+    def _set_reading_mode(self, enabled: bool):
+        """Switch translation cards between editable and reading-only views."""
+        enabled = bool(enabled) and not self.is_extraction_mode
+        if self.btn_read_mode.isChecked() != enabled:
+            self.btn_read_mode.blockSignals(True)
+            self.btn_read_mode.setChecked(enabled)
+            self.btn_read_mode.blockSignals(False)
+        if enabled and not self.reading_mode:
+            self.save_current_page_editor()
+        self.reading_mode = enabled
+        self.btn_read_mode.setText(
+            tr("translator.exit_reading_mode")
+            if enabled
+            else tr("translator.reading_mode")
+        )
+        self._apply_reading_mode_to_cards()
+
+    def _apply_reading_mode_to_cards(self):
+        """Show direct translations and notes while hiding source and variant editors."""
+        reading = self.reading_mode and not self.is_extraction_mode
+        if hasattr(self, "btn_add_bubble"):
+            self.btn_add_bubble.setVisible(not self.is_extraction_mode and not reading)
+        for card in self.current_bubbles_widgets:
+            for attribute in ("lbl_original", "orig_edit", "variant_combo", "line_edit", "delete_button"):
+                widget = getattr(card, attribute, None)
+                if widget is not None:
+                    widget.setVisible(not reading)
+            translation_label = getattr(card, "reading_translation", None)
+            if translation_label is not None:
+                translation_label.setVisible(reading and bool(translation_label.text().strip()))
 
     def store_extraction_result(self, image_path: str, result: TranslationResult) -> None:
         """Store one extraction result in the active page session."""
@@ -615,11 +663,27 @@ class TranslatorPanel(QWidget):
 
         title = QLabel(tr("translator.ai_multimodal_translator"))
         title.setStyleSheet(f"color: {Config.COLOR_ACCENT}; font-size: 11px; font-weight: bold;")
-        lay.addWidget(title)
+        header_row = QHBoxLayout()
+        header_row.addWidget(title, 1)
+        self.btn_hide_config = QPushButton(tr("translator.hide_configuration"))
+        self.btn_hide_config.setCheckable(True)
+        self.btn_hide_config.toggled.connect(self._set_configuration_hidden)
+        self.btn_read_mode = QPushButton(tr("translator.reading_mode"))
+        self.btn_read_mode.setCheckable(True)
+        self.btn_read_mode.toggled.connect(self._set_reading_mode)
+        header_row.addWidget(self.btn_hide_config)
+        header_row.addWidget(self.btn_read_mode)
+        lay.addLayout(header_row)
+
+        self.config_panel = QWidget()
+        config_lay = QVBoxLayout(self.config_panel)
+        config_lay.setContentsMargins(0, 0, 0, 0)
+        config_lay.setSpacing(6)
+        lay.addWidget(self.config_panel)
 
         lbl_api = QLabel(tr("translator.1_ai_engine_format_rules"))
         lbl_api.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 9px; font-weight: bold;")
-        lay.addWidget(lbl_api)
+        config_lay.addWidget(lbl_api)
 
         row_top = QHBoxLayout()
 
@@ -645,12 +709,12 @@ class TranslatorPanel(QWidget):
         row_top.addWidget(self.mode_combo, 1)
         row_top.addWidget(self.btn_api_settings, 1)
         row_top.addWidget(self.btn_rules, 1)
-        lay.addLayout(row_top)
+        config_lay.addLayout(row_top)
 
         self.api_summary = QLabel("")
         self.api_summary.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 9px;")
         self.api_summary.setWordWrap(True)
-        lay.addWidget(self.api_summary)
+        config_lay.addWidget(self.api_summary)
 
         row_workflow = QHBoxLayout()
         lbl_workflow = QLabel(tr("translator.workflow_mode"))
@@ -661,7 +725,7 @@ class TranslatorPanel(QWidget):
         self.workflow_mode_combo.currentIndexChanged.connect(self._on_workflow_mode_changed)
         row_workflow.addWidget(lbl_workflow)
         row_workflow.addWidget(self.workflow_mode_combo, 1)
-        lay.addLayout(row_workflow)
+        config_lay.addLayout(row_workflow)
 
         # Extended Language Selectors
         row_lang = QHBoxLayout()
@@ -681,24 +745,24 @@ class TranslatorPanel(QWidget):
         row_lang.addWidget(self.src_lang_combo, 1)
         row_lang.addWidget(self.lbl_to)
         row_lang.addWidget(self.tgt_lang_combo, 1)
-        lay.addLayout(row_lang)
+        config_lay.addLayout(row_lang)
 
         self.lbl_token_counter = QLabel(tr("translator.est_tokens_1_450_text_330"))
         self.lbl_token_counter.setStyleSheet("color: #00d4ff; font-size: 9px; font-weight: bold;")
-        lay.addWidget(self.lbl_token_counter)
+        config_lay.addWidget(self.lbl_token_counter)
 
         self.btn_translate_page = QPushButton(tr("translator.translate_active_page"))
         self.btn_translate_page.setObjectName("PrimaryBtn")
         self.btn_translate_page.setFixedHeight(34)
         self.btn_translate_page.clicked.connect(self.translate_current_page)
-        lay.addWidget(self.btn_translate_page)
+        config_lay.addWidget(self.btn_translate_page)
 
         self.lbl_api_status = QLabel("")
         self.lbl_api_status.setStyleSheet("font-size: 10px; font-weight: bold; padding: 2px;")
         self.lbl_api_status.setAlignment(Qt.AlignCenter)
         self.lbl_api_status.setWordWrap(True)
         self.lbl_api_status.setVisible(False)
-        lay.addWidget(self.lbl_api_status)
+        config_lay.addWidget(self.lbl_api_status)
 
         # --- SECTION 2: BUBBLES & VARIANTS ---
         row_ent_head = QHBoxLayout()
@@ -1148,6 +1212,7 @@ class TranslatorPanel(QWidget):
 
         lbl_orig_tag = QLabel(tr("translator.original"))
         lbl_orig_tag.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-size: 9px; font-weight: bold;")
+        card.lbl_original = lbl_orig_tag
         
         orig_edit = QPlainTextEdit() if self.is_extraction_mode else QLineEdit()
         if self.is_extraction_mode:
@@ -1200,6 +1265,16 @@ class TranslatorPanel(QWidget):
             card_lay.addWidget(lbl_sub)
 
         direct_txt = (b.get("direct") or "").strip()
+        reading_translation = QLabel(direct_txt)
+        reading_translation.setWordWrap(True)
+        reading_translation.setStyleSheet(
+            f"background: {Config.COLOR_BG}; border: 1px solid #444455; "
+            "font-size: 12px; padding: 6px; font-weight: 600;"
+        )
+        reading_translation.hide()
+        card_lay.addWidget(reading_translation)
+        card.reading_translation = reading_translation
+
         options_dict, seen = {}, set()
         if direct_txt:
             options_dict["[Direct] " + direct_txt] = direct_txt
@@ -1252,6 +1327,7 @@ class TranslatorPanel(QWidget):
 
         self.current_bubbles_widgets.append(card)
         card.line_edit = line_edit
+        self._apply_reading_mode_to_cards()
 
     def populate_bubble_editor(self, bubbles: list):
         """Reconstructs the card layout for the specified bubble list."""
@@ -1274,6 +1350,7 @@ class TranslatorPanel(QWidget):
 
         for b in bubbles:
             self._create_bubble_card(b)
+        self._apply_reading_mode_to_cards()
 
         spacer = QWidget()
         spacer.setStyleSheet("background: transparent;")

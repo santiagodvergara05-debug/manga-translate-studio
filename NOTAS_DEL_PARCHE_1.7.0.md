@@ -43,6 +43,27 @@ Documento acumulativo de cambios de desarrollo para Manga Translate Studio 1.7.0
 - Probar una página con texto claramente dispuesto en columnas verticales y otra con texto horizontal, incluidas páginas localizadas, para confirmar que el modelo no reordena paneles ni interpreta el toggle como una regla universal para el medio.
 - Ejecutar `python tools/check_locales.py --release` y revisar las traducciones en contexto cuando se pruebe la app.
 
+## Beta 3
+
+### Implementado
+
+- Se añadieron al encabezado del panel dos controles independientes: plegar/mostrar la configuración y entrar/salir del modo lectura. Ocultar la configuración no modifica sus valores.
+- El modo lectura muestra la traducción directa y las notas disponibles (equivalente SFX, significado y subtexto), y oculta texto original, selector de variantes, editores y botón de borrado. El scroll sigue disponible para leer otras tarjetas.
+- El modo lectura se desactiva automáticamente al cambiar al flujo de extracción, donde no existe traducción directa.
+- El indicador RPD se movió dentro de la tarjeta de estado del proveedor; sigue visible solo para Gemini y no deja un espacio separado cuando se usa Ollama.
+- Se añadieron los textos de los controles a los catálogos de interfaz.
+- El resumen superior se alineó a la izquierda y el RPD quedó alineado a la derecha dentro de su tarjeta para corregir el desplazamiento del estado del proveedor.
+- Debajo del selector de ritmo se muestra el máximo teórico de RPM: rojo para BAJO, verde para ALTO y naranja para MÁX. El intervalo BAJO cambió de 4,1 a 4,3 segundos (~14 RPM); se actualizaron las ayudas localizadas.
+
+### Pendiente de comprobar
+
+- Probar ocultar/mostrar configuración repetidamente y confirmar que todos los valores seleccionados se conservan.
+- Comprobar que el modo lectura oculta original, variantes y acciones de edición, mantiene traducción directa y notas opcionales, y permite desplazarse entre tarjetas.
+- Activar lectura, cambiar a extracción y volver a traducción; confirmar que el estado se limpia sin alterar los datos.
+- Verificar el indicador RPD con Gemini y Ollama y revisar el encabezado en una pantalla de baja resolución.
+- Confirmar alineación del estado superior y los valores/colores de ~14, 40 y 120 RPM al cambiar BAJO/ALTO/MÁX.
+- Ejecutar `python tools/check_locales.py --release` y validar la interfaz en los idiomas disponibles.
+
 ## Ideas y cambios fuera del roadmap
 
 Anotar aquí las propuestas nuevas que surjan durante el desarrollo. Se mantendrán como ideas hasta que definamos su alcance y decidamos en qué beta entran.
@@ -250,3 +271,11 @@ Decisiones recomendadas para iniciar: el TXT normal muestra original y traducci�
 - En Modo Extraer texto se ofrece **Texto extraído** como contenido único; Original/Traducción/Ambos y las opciones de notas quedan ocultas.
 - Manga Cleaner se deshabilita porque requiere traducciones. TXT normal y Word exportan solo las transcripciones de `page_extraction_data`, aunque la sesión también conserve traducciones previas.
 - En TXT normal y Word, los toggles de subtexto/significado quedan activables aunque el documento no tenga notas; solo se exportan las notas que realmente existan. Manga Cleaner los mantiene desactivados.
+
+### Localización del diálogo de exportación — 6 de diciembre de 2026
+
+- Se retiraron de `ExportDialog` las etiquetas y avisos fijos en español y se conectaron al sistema de localización de la interfaz.
+- Se añadieron 26 claves traducidas para inglés, español, francés, indonesio, japonés, coreano, portugués brasileño, chino simplificado, chino tradicional y árabe. Incluye formato, contenido, destino, metadatos, opciones, vista previa, avisos y botones.
+- **Pendiente de activación:** los catálogos modificados requieren aprobación y actualización de huellas con `python tools/check_locales.py --approve`. El comando solicita confirmar cada catálogo.
+- Pendiente de verificación visual: abrir Exportar texto en cada idioma y revisar traducciones, ajuste de botones y textos largos.
+- Se localizó también el botón **EXPORTAR TEXTO** del panel de recursos y su tooltip, que seguían escritos directamente en español. Ambos usan ahora claves de interfaz traducidas en los diez idiomas.

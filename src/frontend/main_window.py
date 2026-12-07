@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
     QLabel, QPushButton, QFrame, QSplitter, QFileDialog,
     QMessageBox, QGraphicsView, QProgressBar, QCheckBox, QDialog,
-    QComboBox, QMenu, QSizePolicy,
+    QComboBox, QMenu, QSizePolicy, QGridLayout,
 )
 from PySide6.QtCore import Qt, QTimer, QThread
 from PySide6.QtGui import QCloseEvent
@@ -33,7 +33,7 @@ from src.backend.translation_script import TranslationScriptEngine
 from src.backend.exporting import build_export_document
 from src.backend.exporting.plain_text import render_plain_text
 from src.frontend.export_dialog import ExportDialog
-from src.backend.ai_client import AIClientManager, MultimodalTranslationWorker
+from src.backend.ai_client import AIClientManager, MultimodalTranslationWorker, RequestPacer
 from src.backend.providers.base_provider import ProviderStatus, TranslationResult
 from src.frontend.project_reset import ProjectResetController
 from src.backend.usage_manager import UsageManager
@@ -151,17 +151,19 @@ class MainWindow(QMainWindow):
         self.lbl_usage_summary.setTextFormat(Qt.RichText)
         self.lbl_usage_summary.setStyleSheet("font-size: 10px; font-weight: bold;")
         self.lbl_usage_summary.setMinimumWidth(250)
-        self.lbl_usage_summary.setMaximumWidth(520)
+        self.lbl_usage_summary.setMaximumWidth(650)
         self.lbl_usage_summary.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.lbl_usage_summary.setWordWrap(True)
+        self.lbl_usage_summary.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.header_info_card = QFrame()
         self.header_info_card.setObjectName("HeaderInfoCard")
-        header_card_layout = QVBoxLayout(self.header_info_card)
+        header_card_layout = QGridLayout(self.header_info_card)
         header_card_layout.setContentsMargins(9, 5, 9, 5)
-        header_card_layout.addWidget(self.lbl_usage_summary)
+        header_card_layout.addWidget(self.lbl_usage_summary, 0, 0, Qt.AlignLeft | Qt.AlignVCenter)
+        header_card_layout.setColumnStretch(0, 1)
         self.header_info_card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
 
-        # Keep the compact green quota status in the header; editable RPD values
+        # Keep the compact quota status in the header; editable RPD values
         # now live in API Settings alongside the selected Gemini connection.
         self.lbl_rpd_status = QLabel()
         self.lbl_rpd_status.setStyleSheet("color: #00e676; font-size: 9px; font-weight: bold;")
@@ -186,6 +188,24 @@ class MainWindow(QMainWindow):
         # glyphs need more visual separation at the start/end of a short label.
         self.request_pacing_label.setContentsMargins(6, 0, 6, 0)
         self.request_pacing_label.setToolTip(pacing_tooltip)
+        self.request_pacing_label.setAlignment(Qt.AlignCenter)
+        self.request_pacing_widget = QWidget()
+        pacing_widget_layout = QVBoxLayout(self.request_pacing_widget)
+        pacing_widget_layout.setContentsMargins(0, 0, 0, 0)
+        pacing_widget_layout.setSpacing(1)
+        pacing_widget_layout.addWidget(self.request_pacing_combo)
+        self.lbl_pacing_rpm = QLabel()
+        self.lbl_pacing_rpm.setAlignment(Qt.AlignCenter)
+        self.lbl_pacing_rpm.setToolTip(pacing_tooltip)
+        pacing_widget_layout.addWidget(self.lbl_pacing_rpm)
+
+        self.pacing_card = QFrame()
+        self.pacing_card.setObjectName("HeaderMetricCard")
+        pacing_card_layout = QHBoxLayout(self.pacing_card)
+        pacing_card_layout.setContentsMargins(6, 5, 6, 5)
+        pacing_card_layout.setSpacing(4)
+        pacing_card_layout.addWidget(self.request_pacing_label)
+        pacing_card_layout.addWidget(self.request_pacing_widget)
 
         # This menu changes only UI localization, never manga translation
         # languages. Its catalog list is discovered from locales/index.json.
@@ -234,8 +254,7 @@ class MainWindow(QMainWindow):
         nav_actions.addWidget(self.btn_open)
         nav_actions.addWidget(self.btn_reset)
 
-        nav_status.addWidget(self.request_pacing_label)
-        nav_status.addWidget(self.request_pacing_combo)
+        nav_status.addWidget(self.pacing_card)
         nav_status.addWidget(self.header_info_card, 1)
         nav_status.addWidget(self.lbl_rpd_status)
 
@@ -299,10 +318,10 @@ class MainWindow(QMainWindow):
         self.btn_cancel_batch.clicked.connect(self.on_cancel_batch_clicked)
 
         # Batch Action 3: Export all audited pages to .TXT
-        self.btn_export_text = QPushButton("EXPORTAR TEXTO")
+        self.btn_export_text = QPushButton(tr("main.export_text"))
         self.btn_export_text.setFixedHeight(32)
         self.btn_export_text.setStyleSheet("background-color: #1e1e28; border: 1px solid #00d2ff; color: #00d2ff; font-weight: bold; font-size: 11px;")
-        self.btn_export_text.setToolTip("Exportar el texto como Manga Cleaner TXT, TXT normal o Word.")
+        self.btn_export_text.setToolTip(tr("main.export_text_tooltip"))
         self.btn_export_text.clicked.connect(self.on_export_text)
 
         lp_lay.addLayout(header_lay)
@@ -330,6 +349,7 @@ class MainWindow(QMainWindow):
         pacing_index = self.request_pacing_combo.findData(pacing)
         self.request_pacing_combo.setCurrentIndex(pacing_index if pacing_index >= 0 else 0)
         self.request_pacing_combo.currentIndexChanged.connect(self._request_pacing_changed)
+        self._refresh_request_pacing_display()
         rp_lay.addWidget(self.translator_page, 1)
 
         # Styled dark cyan progress bar
@@ -1261,7 +1281,22 @@ class MainWindow(QMainWindow):
     def _request_pacing_changed(self, *_):
         mode = str(self.request_pacing_combo.currentData() or "low").lower()
         self.translator_page.cred_manager.save({"request_pacing": mode})
+        self._refresh_request_pacing_display()
         self.refresh_usage_summary()
+
+    def _refresh_request_pacing_display(self):
+        """Show the theoretical request-start rate for the selected pacing level."""
+        if not hasattr(self, "lbl_pacing_rpm"):
+            return
+        mode = str(self.request_pacing_combo.currentData() or "low").lower()
+        interval = RequestPacer.interval_for_mode(mode)
+        rpm = 60 / interval
+        rpm_text = f"{rpm:.0f} RPM" if rpm.is_integer() else f"~{rpm:.0f} RPM"
+        colors = {"low": "#ff5252", "high": "#00e676", "max": "#ff9800"}
+        self.lbl_pacing_rpm.setText(rpm_text)
+        self.lbl_pacing_rpm.setStyleSheet(
+            f"color: {colors.get(mode, colors['low'])}; font-size: 9px; font-weight: bold;"
+        )
 
     def _refresh_gemini_rpd_status(self, limit: int, used: int):
         """Show the Gemini meter state without exposing editable fields in the header."""

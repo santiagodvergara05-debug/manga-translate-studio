@@ -261,3 +261,27 @@ Este apartado deja el punto de continuación para retomar el trabajo en el mismo
 
 - `TranslatorPanel.load_page_state()` reinicia el `verticalScrollBar` del área de tarjetas al mínimo antes y después de reconstruir las entidades; el segundo reinicio se difiere al siguiente ciclo del event loop para que Qt haya actualizado el layout y el rango del scrollbar.
 - El estado de desplazamiento del canvas no se toca. Pendiente de comprobar en GUI al alternar páginas con listas largas y con distinta cantidad de tarjetas.
+
+### Controles de lectura y configuración — Beta 3
+
+- El encabezado de `TranslatorPanel` contiene botones checkables fuera del contenedor plegable. El bloque de configuración puede ocultarse y mostrarse sin destruir ni reestablecer sus widgets/valores.
+- En modo lectura, las tarjetas de traducción ocultan editor original, variantes, edición final y borrado; muestran `direct` en una etiqueta de solo lectura. Las etiquetas opcionales ya presentes en la tarjeta se conservan. El área completa sigue siendo desplazable para recorrer las entidades.
+- Al activar lectura se guarda el editor actual antes de ocultarlo. Al cargar páginas nuevas, `populate_bubble_editor()` aplica el estado visual activo. Al cambiar a extracción, lectura se desactiva y el control queda inhabilitado.
+- El RPD se mantiene como elemento independiente en la franja del encabezado, fuera de `header_info_card`, siguiendo la distribución de 1.6.0. El selector de ritmo y RPM se agrupan en un recuadro propio. Su visibilidad condicional Gemini/Ollama se mantiene.
+- **Pendiente de prueba manual:** alternar ambos botones independientemente, verificar que no se pierde edición ni selección de configuración, recorrer listas largas en lectura y revisar tamaños reducidos/localizaciones largas. Confirmar transición a extracción y disposición del encabezado con Gemini/Ollama.
+- Las cuatro claves de interfaz de modo configuración/lectura se añadieron a catálogos; falta la aprobación estructural oficial y la comprobación de huellas. No se editaron fingerprints manualmente.
+
+### Resumen superior y cadencia de solicitudes — Beta 3
+
+- Se cambió la tarjeta de estado del proveedor a una cuadrícula: datos alineados a la izquierda y RPD alineado a la derecha, evitando que el contenido se desplace cuando aparece el contador.
+- El selector de ritmo ahora coloca debajo una etiqueta calculada desde `RequestPacer.interval_for_mode()`: `60 / intervalo`, con ~14 RPM, 40 RPM y 120 RPM. Colores: rojo (BAJO), verde (ALTO), naranja (MÁX).
+- El intervalo backend BAJO aumentó a 4,3 segundos. La ayuda de los catálogos se actualizó para reflejar 4,3 s y ~14 RPM.
+- Pendiente de revisión: la cadencia reduce la frecuencia de solicitudes; no cambia ni evita el límite diario RPD. Verificar visualmente la alineación en Gemini/Ollama y que el valor cambia con el selector. Aprobar fingerprints de los catálogos mediante el validador oficial.
+
+### Localización del diálogo de exportación — 6 de diciembre de 2026
+
+- **Hallazgo crítico corregido:** `src/frontend/export_dialog.py` contenía textos visibles escritos directamente en español, sin consultar el idioma de interfaz. Esto afectaba el título, formatos, contenido, destino, opciones, metadatos, mensajes de validación y botones.
+- El diálogo ahora obtiene sus etiquetas de 26 claves `export_dialog.*` mediante `tr()`. Las claves se añadieron con traducciones a los diez catálogos secundarios y al catálogo fuente inglés. El botón del panel de recursos y su tooltip, que también estaban hardcodeados en español, ahora usan las claves `main.export_text` y `main.export_text_tooltip`.
+- Los JSON se comprobaron como válidos y con las claves de exportación esperadas. `git diff --check` no reportó errores de whitespace.
+- **Pendiente crítico de publicación:** la modificación de `en.json` y de cada catálogo invalida sus huellas anteriores. Ejecutar `python tools/check_locales.py --approve` y confirmar cada idioma; no se modificaron fingerprints manualmente.
+- Pendiente de revisión humana y visual de textos largos en el diálogo, especialmente en idiomas con distinta expansión o dirección de escritura.

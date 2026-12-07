@@ -33,11 +33,16 @@ class RequestPacer:
     _lock = threading.Lock()  # Guards creation/access of the per-provider locks.
     _provider_locks = {}
     _last_request_by_provider = {}
-    _intervals = {"low": 4.1, "high": 1.5, "max": 0.5}
+    _intervals = {"low": 4.3, "high": 1.5, "max": 0.5}
+
+    @classmethod
+    def interval_for_mode(cls, mode: str = "low") -> float:
+        """Return the configured minimum delay for a pacing level."""
+        return cls._intervals.get(str(mode).lower(), cls._intervals["low"])
 
     @classmethod
     def wait(cls, provider: str, mode: str = "low"):
-        interval = cls._intervals.get(str(mode).lower(), cls._intervals["low"])
+        interval = cls.interval_for_mode(mode)
         provider_id = str(provider).lower()
         # Serialize only requests for this provider. Never hold the registry lock
         # during sleep, so a slow cadence for one service cannot block another.
