@@ -1,6 +1,8 @@
+from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QTabWidget, QTextEdit, QTextBrowser, QPushButton
 from src.utils.config import Config
 from src.utils.i18n import tr
+from src.utils.paths import Paths
 
 # /////////////////////////////////#
 #     STUDIO KNOWLEDGE BASE        #
@@ -52,6 +54,7 @@ class HelpSystem(QDialog):
         # ==========================================
         tab_status = QTextEdit()
         tab_status.setReadOnly(True)
+        tab_status.document().setBaseUrl(QUrl.fromLocalFile(Paths.ASSETS + "/"))
         tab_status.setHtml(
             tr("help.tab_status_html")
         )
@@ -75,6 +78,12 @@ class HelpSystem(QDialog):
         )
 
         tabs.addTab(tab_shortcuts, tr("help.navigation"))
+        tab_api_connection = QTextBrowser()
+        tab_api_connection.setOpenExternalLinks(True)
+        tab_api_connection.setHtml(
+            tr("help.tab_api_connection_html")
+        )
+        tabs.addTab(tab_api_connection, tr("help.api_connection"))
         tabs.addTab(tab_ai, tr("help.vision_ai"))
         tabs.addTab(tab_thinking, tr("help.thinking_usage"))
         tabs.addTab(tab_status, tr("help.page_status"))
