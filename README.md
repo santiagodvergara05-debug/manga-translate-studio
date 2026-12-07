@@ -11,7 +11,7 @@
 
 ---
 
-[English](README.md) | [Español](.github/readme/README.es.md) | [Português (Brasil)](.github/readme/README.pt-BR.md) | [Français](.github/readme/README.fr.md) | [简体中文](.github/readme/README.zh-CN.md) | [한국어](.github/readme/README.ko.md) | [Bahasa Indonesia](.github/readme/README.id.md) | [العربية](.github/readme/README.ar.md)
+[English](README.md) | [Español](.github/README/README.es.md) | [Português (Brasil)](.github/README/README.pt-BR.md) | [Français](.github/README/README.fr.md) | [简体中文](.github/README/README.zh-CN.md) | [한국어](.github/README/README.ko.md) | [Bahasa Indonesia](.github/README/README.id.md) | [العربية](.github/README/README.ar.md)
 
 ## 📖 About
 
