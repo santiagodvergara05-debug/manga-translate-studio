@@ -392,5 +392,15 @@
   "export_dialog.incomplete_data": "信息不完整",
   "export_dialog.enter_series_title": "请输入系列标题。",
   "main.export_text": "导出文本",
-  "main.export_text_tooltip": "将文本导出为 Manga Cleaner TXT、普通 TXT 或 Word 格式。"
+  "main.export_text_tooltip": "将文本导出为 Manga Cleaner TXT、普通 TXT 或 Word 格式。",
+  "translator.translation_rules_not_used_for_extraction": "文本提取模式不会使用翻译规则。",
+  "translator.option_subtext_user_title": "在潜台词中优先遵循 USER RULES",
+  "translator.option_subtext_user_description": "启用此选项后，请在 USER RULES 中添加标题“SUBTEXT PRIORITY:”，并说明简短注释应重点关注什么。提示词会查找该标题或明确等效的标题；如果没有找到，则遵循核心规则 6。JSON 字段仍为“subtext”。",
+  "translator.subtext_subtext_user": "💡 按用户要求优先说明的潜台词：{subtext}",
+  "api_settings.request_history": "API 请求记录",
+  "api_settings.request_history_enable": "将每个 API 请求/响应事件记录到易读的本地 JSON 历史文件。",
+  "api_settings.request_history_requests": "包含 API REQUEST 事件。关闭后只保存 API RESPONSE 事件（省略 REQUEST COMPLETE）。",
+  "api_settings.request_history_content": "在已启用的事件中记录提示词文本和提供商原始响应（调试数据）。",
+  "api_settings.request_history_privacy": "基础历史会将元数据保存到 logs/api_requests_YYYYMMDD.json。详细模式会在 API REQUEST 事件中保存提示词文本，并在 API RESPONSE 事件中保存提供商返回的原始内容；其中可能包含页面隐私文本或其他返回内容。关闭 API REQUEST 事件后，只记录响应内容。不会保存图像字节或凭据；文件会一直保留，直到手动删除。",
+  "api_settings.request_history_save_failed": "无法保存 API 请求记录设置。请检查应用设置文件夹是否可写。"
 }

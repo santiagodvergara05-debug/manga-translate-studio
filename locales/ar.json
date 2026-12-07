@@ -392,5 +392,15 @@
   "export_dialog.incomplete_data": "بيانات غير مكتملة",
   "export_dialog.enter_series_title": "أدخل عنوان السلسلة.",
   "main.export_text": "تصدير النص",
-  "main.export_text_tooltip": "تصدير النص بصيغة TXT الخاصة بـ Manga Cleaner أو TXT عادي أو Word."
+  "main.export_text_tooltip": "تصدير النص بصيغة TXT الخاصة بـ Manga Cleaner أو TXT عادي أو Word.",
+  "translator.translation_rules_not_used_for_extraction": "لا تُستخدم قواعد الترجمة في وضع استخراج النص.",
+  "translator.option_subtext_user_title": "إعطاء الأولوية لـ USER RULES في النص الضمني",
+  "translator.option_subtext_user_description": "عند تفعيل هذا الخيار، أضف في USER RULES عنوان \"SUBTEXT PRIORITY:\" وحدد ما الذي ينبغي أن تركز عليه الملاحظة القصيرة. سيبحث prompt عن هذا العنوان أو عنوان مكافئ بوضوح؛ وإذا لم يجده، فسيتبع القاعدة الأساسية 6. يظل حقل JSON هو \"subtext\".",
+  "translator.subtext_subtext_user": "💡 نص ضمني حسب أولوية المستخدم: {subtext}",
+  "api_settings.request_history": "سجل طلبات API",
+  "api_settings.request_history_enable": "سجّل كل حدث طلب/استجابة API في سجل JSON محلي سهل القراءة.",
+  "api_settings.request_history_requests": "تضمين أحداث API REQUEST. عند إيقافه، تُحفظ أحداث API RESPONSE فقط (ويُحذف REQUEST COMPLETE).",
+  "api_settings.request_history_content": "تسجيل نص التعليمات والاستجابات الخام للمزوّد ضمن الأحداث المفعّلة (بيانات تشخيصية).",
+  "api_settings.request_history_privacy": "يحفظ السجل الأساسي البيانات الوصفية في logs/api_requests_YYYYMMDD.json. ويحفظ الوضع التفصيلي نص التعليمات ضمن أحداث API REQUEST ومحتوى الاستجابة الخام ضمن أحداث API RESPONSE؛ وقد يتضمن ذلك نصاً خاصاً بالصفحة أو محتوى آخر مُعاداً. عند إيقاف أحداث API REQUEST، يُسجّل محتوى الاستجابة فقط. لا تُحفظ بايتات الصور أو بيانات الاعتماد؛ وتبقى الملفات حتى تحذفها.",
+  "api_settings.request_history_save_failed": "تعذّر حفظ إعدادات سجل طلبات API. تحقق من إمكانية الكتابة إلى مجلد إعدادات التطبيق."
 }

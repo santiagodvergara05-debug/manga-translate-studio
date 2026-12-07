@@ -364,7 +364,7 @@
   "translator.option_vertical_text_title": "Texto fuente en columnas verticales",
   "translator.option_vertical_text_description": "Actívalo solo si las letras de origen están dispuestas visiblemente en columnas verticales. Cambia el orden de lectura de los caracteres, no el de los paneles.",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
-  "meta.translation_source_sha256": "03365b427dae6b87974600c05f0ac77503fedc4560d05f220bf2b5764b46e028",
+  "meta.translation_source_sha256": "b1c29a74d171305db40660b97e3aecd64bc7fe4dbb991eaa30e74c2128c33d2b",
   "export_dialog.title": "Exportar texto",
   "export_dialog.format": "Formato de exportación",
   "export_dialog.format_manga_cleaner": "TXT (Manga Cleaner)",
@@ -392,5 +392,15 @@
   "export_dialog.incomplete_data": "Datos incompletos",
   "export_dialog.enter_series_title": "Escribe el título de la serie.",
   "main.export_text": "EXPORTAR TEXTO",
-  "main.export_text_tooltip": "Exportar el texto como TXT de Manga Cleaner, TXT normal o Word."
+  "main.export_text_tooltip": "Exportar el texto como TXT de Manga Cleaner, TXT normal o Word.",
+  "translator.translation_rules_not_used_for_extraction": "Las reglas de traducción no se usan en el modo de extracción de texto.",
+  "translator.option_subtext_user_title": "Priorizar USER RULES para el subtexto",
+  "translator.option_subtext_user_description": "Al activar esta opción, añade en USER RULES el título \"SUBTEXT PRIORITY:\" e indica qué debe priorizar la nota breve. El prompt buscará ese título o uno claramente equivalente; si no lo encuentra, seguirá la regla 6. El campo JSON sigue siendo \"subtext\".",
+  "translator.subtext_subtext_user": "💡 Subtexto priorizado por el usuario: {subtext}",
+  "api_settings.request_history": "Historial de solicitudes a la API",
+  "api_settings.request_history_enable": "Guardar cada evento de solicitud/respuesta en el historial JSON local legible.",
+  "api_settings.request_history_requests": "Incluir eventos API REQUEST. Si se desactiva, solo se guardan eventos API RESPONSE (se omite REQUEST COMPLETE).",
+  "api_settings.request_history_content": "Capturar el texto de los prompts y las respuestas crudas del proveedor en los eventos habilitados (datos de depuración).",
+  "api_settings.request_history_privacy": "El historial básico guarda metadatos en logs/api_requests_YYYYMMDD.json. El modo detallado guarda el texto de los prompts en eventos API REQUEST y los cuerpos crudos en eventos API RESPONSE; pueden contener texto privado de la página u otro contenido devuelto. Si se desactivan los eventos API REQUEST, solo se capturan los cuerpos de respuesta. Nunca se guardan bytes de imagen ni credenciales; los archivos permanecen hasta que los elimines.",
+  "api_settings.request_history_save_failed": "No se pudieron guardar los ajustes del historial de solicitudes. Comprueba que la carpeta de configuración de la aplicación permita escribir."
 }

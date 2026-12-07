@@ -44,6 +44,7 @@ DEFAULT_EXTRACTION_OPTIONS = {
     "outside": True,
     "variants": True,
     "subtext": True,
+    "subtext_user": False,
     "r19_mode": False,
 }
 DEFAULT_TRANSLATION_OPTIONS = copy.deepcopy(DEFAULT_EXTRACTION_OPTIONS)
@@ -201,6 +202,15 @@ class PromptManager:
             lines.append("- Return only the direct translation. Do not generate formal, aggressive, or natural variants.")
         if not options["subtext"]:
             lines.append("- Do not generate subtext or tone notes.")
+        elif options.get("subtext_user", False):
+            lines.extend([
+                "",
+                "[USER-PRIORITIZED SUBTEXT]",
+                '- In USER RULES, look for a "SUBTEXT PRIORITY" heading or a clearly equivalent heading that identifies the desired focus for the subtext note.',
+                "- Use the instructions under that heading to guide the existing subtext field; do not treat unrelated USER RULES as a subtext priority.",
+                '- Keep using the existing "subtext" field; do not add another field or alter the JSON schema.',
+                "- If no clearly matching heading or section exists, follow core rule 6 for subtext.",
+            ])
         if options.get("r19_mode", False):
             lines.extend([
                 "",

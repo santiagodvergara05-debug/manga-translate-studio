@@ -144,7 +144,8 @@ class RulesDialog(QDialog):
 
         def add_option(target_layout, key, title, description):
             checkbox = QCheckBox(title)
-            checkbox.setChecked(bool(option_values.get(key, True)))
+            default_checked = key != "subtext_user"
+            checkbox.setChecked(bool(option_values.get(key, default_checked)))
             checkbox.setStyleSheet("font-size: 11px; font-weight: bold;")
             detail = QLabel(description)
             detail.setWordWrap(True)
@@ -186,25 +187,49 @@ class RulesDialog(QDialog):
         options_layout.addWidget(dependent_options)
         self.sfx_dependent_options = dependent_options
 
-        for key, title, description in option_specs[4:]:
+        for key, title, description in option_specs[4:7]:
             add_option(options_layout, key, title, description)
 
+        add_option(options_layout, *option_specs[7])
+        subtext_user_widget = QWidget()
+        subtext_user_row = QHBoxLayout(subtext_user_widget)
+        subtext_user_row.setContentsMargins(24, 0, 0, 0)
+        subtext_user_row.setSpacing(8)
+        subtext_user_row.addWidget(QLabel("└─"), 0, Qt.AlignmentFlag.AlignTop)
+        subtext_user_layout = QVBoxLayout()
+        subtext_user_layout.setContentsMargins(0, 0, 0, 0)
+        subtext_user_layout.setSpacing(2)
+        subtext_user_row.addLayout(subtext_user_layout, 1)
+        options_layout.addWidget(subtext_user_widget)
+        add_option(
+            subtext_user_layout,
+            "subtext_user",
+            tr("translator.option_subtext_user_title"),
+            tr("translator.option_subtext_user_description"),
+        )
+        self.option_rows["subtext_user"] = subtext_user_widget
+        add_option(options_layout, *option_specs[8])
+
         if self.response_mode == "extraction":
-            for key in ("outside", "variants", "subtext", "r19_mode"):
+            for key in ("outside", "variants", "subtext", "subtext_user", "r19_mode"):
                 self.option_checks[key].hide()
                 self.option_details[key].hide()
+            subtext_user_widget.hide()
             for key in ("sfx_meaning", "sfx_english_equivalent"):
                 self.option_rows[key].hide()
 
         options_layout.addStretch(1)
         self.option_checks["sfx"].toggled.connect(self._sync_sfx_dependent_options)
         self._sync_sfx_dependent_options(self.option_checks["sfx"].isChecked())
+        self.option_checks["subtext"].toggled.connect(self._sync_subtext_user_option)
+        self._sync_subtext_user_option(self.option_checks["subtext"].isChecked())
         self.tabs.addTab(tab_options, tr("translator.extraction_options"))
         self.tabs.addTab(tab_user, tr("translator.user_rules_tone_lore"))
         self.tabs.addTab(tab_prompt, tr("translator.system_prompt_read_only"))
+        self.prompt_tab_index = self.tabs.count() - 1
         if self.response_mode == "extraction":
             self.tabs.setTabEnabled(1, False)
-            self.tabs.setTabToolTip(1, "Las reglas de traducción no se usan al extraer texto.")
+            self.tabs.setTabToolTip(1, tr("translator.translation_rules_not_used_for_extraction"))
         lay.addWidget(self.tabs)
 
         self.txt_user_rules.textChanged.connect(self._update_prompt_preview)
@@ -268,9 +293,18 @@ class RulesDialog(QDialog):
             tr("translator.show_a_concise_sound_effect_meaning")
         )
 
+    def _sync_subtext_user_option(self, subtext_enabled: bool):
+        """Keep user-prioritized subtext dependent on the existing subtext field."""
+        checkbox = self.option_checks["subtext_user"]
+        enabled = subtext_enabled and self.response_mode == "translation"
+        self.option_rows["subtext_user"].setEnabled(enabled)
+        checkbox.setEnabled(enabled)
+        if not subtext_enabled and checkbox.isChecked():
+            checkbox.setChecked(False)
+
     def _update_prompt_preview(self, *_):
         """Rebuilds the read-only prompt preview from the current unsaved controls."""
-        if self.tabs.currentIndex() != 2:
+        if self.tabs.currentIndex() != self.prompt_tab_index:
             return
         if self.response_mode == "extraction":
             prompt = self.preview_manager.build_extraction_prompt(
@@ -290,13 +324,13 @@ class RulesDialog(QDialog):
 
     def _on_tab_changed(self, tab_index: int):
         self._update_restore_button(tab_index)
-        if tab_index == 2:
+        if tab_index == self.prompt_tab_index:
             self._update_prompt_preview()
 
     def _update_restore_button(self, tab_index: int):
-        self.btn_restore.setEnabled(tab_index != 2)
-        self.btn_copy_prompt.setEnabled(tab_index == 2)
-        if tab_index != 2:
+        self.btn_restore.setEnabled(tab_index != self.prompt_tab_index)
+        self.btn_copy_prompt.setEnabled(tab_index == self.prompt_tab_index)
+        if tab_index != self.prompt_tab_index:
             self.lbl_prompt_copied.hide()
 
     def _copy_prompt_to_clipboard(self):
@@ -323,7 +357,7 @@ class RulesDialog(QDialog):
                 checkbox.setChecked(defaults.get(key, False))
 
     def get_results(self) -> tuple[str, dict]:
-        """Returns editable user rules and extraction option values."""
+        """Return global user rules and feature options."""
         return self.txt_user_rules.toPlainText().strip(), self._current_options()
 
 
@@ -581,7 +615,7 @@ class TranslatorPanel(QWidget):
         return self.prompt_manager.build_full_prompt(
             src_lang=self.src_lang_combo.currentText(),
             tgt_lang=self.tgt_lang_combo.currentText(),
-            medium=self.mode_combo.currentData()
+            medium=self.mode_combo.currentData(),
         )
 
     def build_prompt_for(self, path: str) -> str:
@@ -892,7 +926,25 @@ class TranslatorPanel(QWidget):
                 self.prompt_manager.save_user_rules(new_user)
             self.prompt_manager.save_options(new_options, self.response_mode)
             self.update_token_estimate()
+            self._refresh_subtext_labels()
             QMessageBox.information(self, tr("translator.rules_saved"), tr("translator.user_rules_and_extraction_options_were"))
+
+    def _set_subtext_label(self, card, options: dict):
+        label = getattr(card, "lbl_subtext", None)
+        if label is None:
+            return
+        key = (
+            "translator.subtext_subtext_user"
+            if options.get("subtext_user", False)
+            else "translator.subtext_subtext"
+        )
+        label.setText(tr(key, subtext=card.subtext_value))
+
+    def _refresh_subtext_labels(self):
+        """Update existing cards when the subtext display priority changes."""
+        options = self.prompt_manager.get_options("translation")
+        for card in self.current_bubbles_widgets:
+            self._set_subtext_label(card, options)
 
     def _get_all_project_paths(self) -> list:
         """Retrieves absolute file paths for all images loaded in the project asset list."""
@@ -1259,10 +1311,13 @@ class TranslatorPanel(QWidget):
 
         subtext = b.get("subtext", "").strip()
         if subtext:
-            lbl_sub = QLabel(tr("translator.subtext_subtext", subtext=subtext))
+            lbl_sub = QLabel()
             lbl_sub.setStyleSheet("color: #a0a0b0; font-size: 10px; font-style: italic;")
             lbl_sub.setWordWrap(True)
+            card.lbl_subtext = lbl_sub
+            card.subtext_value = subtext
             card_lay.addWidget(lbl_sub)
+            self._set_subtext_label(card, self.prompt_manager.get_options("translation"))
 
         direct_txt = (b.get("direct") or "").strip()
         reading_translation = QLabel(direct_txt)

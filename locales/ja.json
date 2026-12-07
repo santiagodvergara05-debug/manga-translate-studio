@@ -392,5 +392,15 @@
   "export_dialog.incomplete_data": "入力内容が不足しています",
   "export_dialog.enter_series_title": "シリーズ名を入力してください。",
   "main.export_text": "テキストをエクスポート",
-  "main.export_text_tooltip": "テキストを Manga Cleaner TXT、通常の TXT、または Word 形式でエクスポートします。"
+  "main.export_text_tooltip": "テキストを Manga Cleaner TXT、通常の TXT、または Word 形式でエクスポートします。",
+  "translator.translation_rules_not_used_for_extraction": "テキスト抽出モードでは翻訳規則は使用されません。",
+  "translator.option_subtext_user_title": "サブテキストで USER RULES を優先",
+  "translator.option_subtext_user_description": "有効にしたら、USER RULES に「SUBTEXT PRIORITY:」という見出しを追加し、短いメモで何を優先するかを記述してください。プロンプトはこの見出しまたは明確に同等の見出しを探し、なければ基本ルール 6 に従います。JSON フィールドは「subtext」のままです。",
+  "translator.subtext_subtext_user": "💡 USER RULES 優先のサブテキスト: {subtext}",
+  "api_settings.request_history": "API リクエスト履歴",
+  "api_settings.request_history_enable": "API リクエスト／レスポンスの各イベントを読みやすいローカル JSON 履歴に記録します。",
+  "api_settings.request_history_requests": "API REQUEST イベントを含める。オフの場合は API RESPONSE イベントのみを保存し（REQUEST COMPLETE は省略）、送信イベントは記録しません。",
+  "api_settings.request_history_content": "有効なイベントのプロンプト本文とプロバイダーの生レスポンスを記録する（診断データ）。",
+  "api_settings.request_history_privacy": "基本履歴は logs/api_requests_YYYYMMDD.json にメタデータを保存します。詳細モードでは API REQUEST イベントにプロンプト本文、API RESPONSE イベントにプロバイダーの生レスポンス本文を保存します。ページの非公開テキストなどが含まれる場合があります。API REQUEST イベントがオフの場合、レスポンス本文のみを記録します。画像バイトと認証情報は保存せず、ファイルは削除するまで残ります。",
+  "api_settings.request_history_save_failed": "API リクエスト履歴の設定を保存できませんでした。アプリ設定フォルダーに書き込み可能か確認してください。"
 }

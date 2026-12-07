@@ -392,5 +392,15 @@
   "export_dialog.incomplete_data": "資料不完整",
   "export_dialog.enter_series_title": "請輸入系列標題。",
   "main.export_text": "匯出文字",
-  "main.export_text_tooltip": "將文字匯出為 Manga Cleaner TXT、一般 TXT 或 Word 格式。"
+  "main.export_text_tooltip": "將文字匯出為 Manga Cleaner TXT、一般 TXT 或 Word 格式。",
+  "translator.translation_rules_not_used_for_extraction": "文字擷取模式不會使用翻譯規則。",
+  "translator.option_subtext_user_title": "在潛台詞中優先遵循 USER RULES",
+  "translator.option_subtext_user_description": "啟用此選項後，請在 USER RULES 中加入標題「SUBTEXT PRIORITY:」，並說明簡短註記應優先關注什麼。提示詞會尋找此標題或明確等效的標題；若找不到，則遵循核心規則 6。JSON 欄位仍為「subtext」。",
+  "translator.subtext_subtext_user": "💡 依使用者要求優先說明的潛台詞：{subtext}",
+  "api_settings.request_history": "API 請求紀錄",
+  "api_settings.request_history_enable": "將每個 API 請求／回應事件記錄至易讀的本機 JSON 歷史檔案。",
+  "api_settings.request_history_requests": "包含 API REQUEST 事件。關閉後只會儲存 API RESPONSE 事件（省略 REQUEST COMPLETE）。",
+  "api_settings.request_history_content": "在已啟用的事件中記錄提示詞文字和供應商原始回應（除錯資料）。",
+  "api_settings.request_history_privacy": "基本紀錄會將中繼資料儲存至 logs/api_requests_YYYYMMDD.json。詳細模式會在 API REQUEST 事件中儲存提示詞文字，並在 API RESPONSE 事件中儲存供應商回傳的原始內容；其中可能包含頁面私人文字或其他回傳內容。關閉 API REQUEST 事件後，只會記錄回應內容。不會儲存圖片位元組或憑證；檔案會保留至手動刪除。",
+  "api_settings.request_history_save_failed": "無法儲存 API 請求紀錄設定。請確認應用程式設定資料夾可寫入。"
 }

@@ -285,3 +285,55 @@ Este apartado deja el punto de continuación para retomar el trabajo en el mismo
 - Los JSON se comprobaron como válidos y con las claves de exportación esperadas. `git diff --check` no reportó errores de whitespace.
 - **Pendiente crítico de publicación:** la modificación de `en.json` y de cada catálogo invalida sus huellas anteriores. Ejecutar `python tools/check_locales.py --approve` y confirmar cada idioma; no se modificaron fingerprints manualmente.
 - Pendiente de revisión humana y visual de textos largos en el diálogo, especialmente en idiomas con distinta expansión o dirección de escritura.
+
+### Prioridad de subtexto desde USER RULES — Beta 4 — 7 de diciembre de 2026
+
+#### Cambios aplicados
+
+- Se retiró del diálogo la pestaña **Contexto del proyecto**, junto con el guardado por carpeta y su bloque en `build_full_prompt()`. No se conservó una segunda superficie para editar instrucciones.
+- La personalización de foco se centraliza en `cache/user_rules.txt`. `subtext_user` es una opción booleana dentro de las preferencias de traducción, predeterminada en `false`; no forma parte del flujo de extracción.
+- Dependencia UI: `subtext_user` queda habilitado solo si `subtext` está activo. Si se desactiva `subtext`, el subordinado se desmarca y queda bloqueado, evitando un estado guardado que no tiene efecto.
+- `PromptManager._build_options_block()` agrega una directriz de prioridad solo cuando están activos ambos toggles. Busca un título `SUBTEXT PRIORITY` o una sección claramente equivalente en USER RULES y solo aplica su contenido a `subtext`; instrucciones no relacionadas no se interpretan como prioridad.
+- Si el título o una sección equivalente no aparece, el prompt remite explícitamente a la regla 6 de `DEFAULT_CORE_RULES`.
+- No se modificó el contrato de respuesta. El modelo sigue devolviendo `subtext` como cadena corta; no se crea un campo adicional. La tarjeta reutiliza ese valor y cambia su etiqueta localizada según la preferencia guardada.
+- Se retiraron las cadenas de interfaz del contexto por proyecto y se añadieron cuatro claves localizadas en los diez idiomas: título, descripción, etiqueta de tarjeta y aviso de que USER RULES no se aplica a extracción.
+
+#### Riesgos y comprobaciones pendientes
+
+- El prompt no puede garantizar que el modelo interprete un USER RULES ambiguo como se espera. La descripción de UI indica al usuario que escriba allí el foco concreto; probar con instrucciones claras y vagas.
+- Confirmar que la normalización/guardado de opciones antiguas agrega `subtext_user=false` sin afectar otras preferencias.
+- Revisar restaurar valores predeterminados, cambio entre pestañas, edición de USER RULES, copiar prompt y etiquetas visibles de tarjetas después de guardar.
+- Validar en respuesta real que se conserva el tipo `string` y el esquema JSON exacto. El nuevo bloque solo guía el contenido semántico de `subtext`.
+- Las modificaciones de catálogos requieren aprobar sus fingerprints con el verificador oficial; `locales/index.json` no se debe editar manualmente.
+- No se ejecutó la aplicación ni se añadieron o ejecutaron pruebas automatizadas en esta iteración.
+
+
+### Historial de solicitudes API configurable — Beta 4 — 7 de diciembre de 2026
+
+#### Implementación observada
+
+- src/backend/request_logger.py genera objetos JSON indentados api_request/api_response por cada intento HTTP de inferencia y un evento de finalización por solicitud. El array JSON diario se guarda en logs/api_requests_YYYYMMDD.json, fuera del log operativo translate_session_YYYYMMDD.log.
+- APIRequestAudit se construye solo si api_request_logging está activo. La captura de prompts requiere la preferencia independiente api_request_log_content; ambas opciones se persisten en cache/ui_settings.json y empiezan apagadas.
+- La preferencia `api_request_log_request_events` controla los eventos de envío y finalización y se guarda en `cache/ui_settings.json`; por defecto está activa para conservar la salida previa. Si se desactiva, se omiten `api_request` y `request_complete`, mientras `api_response` continúa registrándose.
+- El cierre de una solicitud siempre vacía los eventos `api_response` pendientes. La preferencia filtra únicamente los registros `api_request` y `request_complete`; nunca debe impedir que se persistan respuestas ya recibidas.
+- Los eventos de Gemini incluyen el valor `thinking_level` configurado. Cuando el proveedor informa `thoughtsTokenCount`, el `thought_tokens` normalizado también se agrega al último `api_response`, incluso con `api_request_log_request_events=false`. Con captura detallada y conteo mayor que cero, cualquier parte `thought: true` que contenga texto se guarda además como `thinking_summary_lines`. Esto almacena solo el resumen que el proveedor decidió devolver, nunca la cadena interna completa.
+- El lector del historial admite archivos anteriores con un objeto JSON por línea y los migra al array indentado. Si el archivo no se puede parsear como JSON ni como registros línea por línea, conserva una copia `.unreadable-*.bak` y empieza un historial nuevo para no bloquear escrituras posteriores.
+- Se instrumentaron los POST de inferencia de Gemini y de las rutas OpenAI-compatible/nativa de Ollama. Los bucles existentes generan un evento por intento, también para excepciones de transporte y reintentos.
+- La lista de campos permitidos de cierre es explícita (contadores de tokens/solicitudes/caché). No se serializan credenciales, cabeceras, URL de endpoint ni bytes/base64 de imagen. En modo detallado, eventos separados api_request y api_response guardan el texto del prompt y el cuerpo crudo de cada respuesta, respectivamente, también durante reintentos.
+- Para facilitar la lectura en editores JSON, los prompts se almacenan como arreglos de líneas (`system_prompt_lines`, `user_message_lines`); las cadenas multilínea dentro del cuerpo de respuesta se convierten recursivamente en arreglos de líneas. El archivo conserva JSON válido y estructura indentada.
+- Los errores de escritura se reducen al tipo de excepción, se notifican por el logger operativo una sola vez y no interrumpen el flujo de traducción.
+- La opción de prueba de conexión y las consultas GET de modelos no se registran: el alcance es cada envío de contenido para inferencia.
+
+#### Riesgos y verificación pendiente
+
+- El modo detallado puede conservar texto de la página, USER RULES y contenido crudo devuelto por el proveedor en disco. Está apagado por defecto y la UI debe avisar claramente antes de activarlo.
+- **Fase de optimización pendiente:** mientras se completa y persiste una solicitud, el buffer puede mantener prompts y cuerpos de respuesta en RAM. Revisar la liberación inmediata de referencias y buffers después de escribirlos, y evitar copias retenidas innecesariamente. En Python esto reduce la retención lógica, pero no garantiza sobrescritura física de cada byte de memoria.
+- La retención queda limitada a cinco archivos `api_requests_*.json`, con un máximo de 2 MiB por archivo. Los registros de un mismo día se dividen en partes numeradas; una entrada individual con contenido detallado que no quepa pierde solo los campos grandes de contenido, preservando metadatos y un motivo de omisión. Al superar cinco archivos se eliminan primero los más antiguos.
+- Los logs operativos mantienen archivos por día y al iniciar se retienen como máximo los cinco más recientes `translate_session_*.log`; la fecha permanece en el nombre y cada línea muestra la hora.
+- `cache/usage_history.json` sigue conservando hasta 10.000 registros. No se redujo ese límite porque esos registros sustentan los cálculos aproximados de gasto y el historial visible de uso.
+- Confirmar el comportamiento real de escritura en directorios instalados con permisos restringidos y el guardado de preferencias en el ejecutable.
+- Hacer comprobación manual de un envío Gemini, un envío Ollama por cada ruta y al menos un reintento; comprobar registros seguros en ambos modos. No se ejecutó la app ni se añadieron/ejecutaron pruebas automatizadas.
+- Aprobar las nuevas claves de los diez idiomas con el verificador oficial y revisar traducciones/UI en contexto. No actualizar fingerprints a mano.
+- Confirmar visualmente el nuevo checkbox y probar que, apagado, no se escriban `api_request` ni `request_complete`, pero sí respuestas HTTP y errores de transporte. El filtro es solo de historial y no debe alterar el envío.
+- Comprobar en un envío real que `thinking_level` coincida con el nivel efectivo enviado a Gemini y que `thought_tokens` aparezca en `api_response` cuando el proveedor reporte ese uso; no almacenar texto de razonamiento interno.
+- Confirmar que `thinking_summary_lines` solo aparezca con captura detallada activa, `thoughtsTokenCount > 0` y una parte de respuesta `thought: true` con texto.

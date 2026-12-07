@@ -392,5 +392,15 @@
   "export_dialog.incomplete_data": "Dados incompletos",
   "export_dialog.enter_series_title": "Digite o título da série.",
   "main.export_text": "EXPORTAR TEXTO",
-  "main.export_text_tooltip": "Exportar o texto como TXT do Manga Cleaner, TXT normal ou Word."
+  "main.export_text_tooltip": "Exportar o texto como TXT do Manga Cleaner, TXT normal ou Word.",
+  "translator.translation_rules_not_used_for_extraction": "As regras de tradução não são usadas no modo de extração de texto.",
+  "translator.option_subtext_user_title": "Priorizar USER RULES para o subtexto",
+  "translator.option_subtext_user_description": "Com esta opção ativa, adicione em USER RULES o título \"SUBTEXT PRIORITY:\" e explique o que a nota curta deve priorizar. O prompt buscará esse título ou outro claramente equivalente; se não encontrar, seguirá a regra 6. O campo JSON continua sendo \"subtext\".",
+  "translator.subtext_subtext_user": "💡 Subtexto priorizado pelo usuário: {subtext}",
+  "api_settings.request_history": "Histórico de solicitações da API",
+  "api_settings.request_history_enable": "Registrar cada evento de solicitação/resposta no histórico JSON local legível.",
+  "api_settings.request_history_requests": "Incluir eventos API REQUEST. Se desativado, somente eventos API RESPONSE serão salvos (REQUEST COMPLETE será omitido).",
+  "api_settings.request_history_content": "Capturar o texto dos prompts e as respostas brutas do provedor nos eventos ativados (dados de depuração).",
+  "api_settings.request_history_privacy": "O histórico básico salva metadados em logs/api_requests_YYYYMMDD.json. O modo detalhado salva o texto dos prompts nos eventos API REQUEST e os corpos brutos nos eventos API RESPONSE; eles podem conter texto privado da página ou outro conteúdo retornado. Se os eventos API REQUEST forem desativados, somente os corpos das respostas serão capturados. Bytes de imagem e credenciais nunca são salvos; os arquivos permanecem até serem excluídos.",
+  "api_settings.request_history_save_failed": "Não foi possível salvar as configurações do histórico da API. Verifique se a pasta de configurações do aplicativo permite gravação."
 }

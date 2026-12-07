@@ -21,9 +21,15 @@ from src.backend.providers.anthropic_provider import AnthropicProvider
 from src.backend.providers.openrouter_provider import OpenRouterProvider
 from src.backend.providers.deepseek_provider import DeepSeekProvider
 from src.backend.usage_manager import UsageManager
+from src.backend.request_logger import APIRequestAudit
 
-# Content diagnostics can include private page text and provider responses. Keep them
-# opt-in for source runs; packaged builds never enable this diagnostic path.
+# Content diagnostics can include private page text and provider responses.
+# VS Code / PowerShell (source development): set this before launching the app:
+#   $env:MTS_DEBUG = "1"
+#   python main.py
+# Disable diagnostics for the current terminal session with:
+#   $env:MTS_DEBUG = "0"
+# This switch is ignored in packaged builds; keep it opt-in during development.
 DEBUG_AI_LOGS = (not getattr(sys, "frozen", False)) and os.environ.get("MTS_DEBUG", "0") == "1"
 
 
@@ -182,6 +188,25 @@ class AIClientManager:
             print(prompt.strip())
             print("-" * 75)
 
+        audit_thinking_level = ""
+        if provider.lower() == "gemini":
+            supported_levels = GeminiProvider.supported_thinking_levels(model)
+            if supported_levels:
+                requested_level = str(thinking_level or "").strip().lower()
+                audit_thinking_level = (
+                    requested_level if requested_level in supported_levels else supported_levels[0]
+                )
+
+        request_audit = APIRequestAudit.create_if_enabled(
+            provider=provider,
+            model=model,
+            image_path=image_path,
+            response_mode=response_mode,
+            system_prompt=system_prompt,
+            user_prompt=prompt,
+            thinking_level=audit_thinking_level,
+        )
+
         try:
             RequestPacer.wait(provider, request_pacing)
             if request_started_callback is not None:
@@ -196,13 +221,26 @@ class AIClientManager:
                 thinking_level=thinking_level,
                 system_prompt=system_prompt,
                 response_mode=response_mode,
+                request_audit=request_audit,
             )
         except DailyQuotaExceeded as exc:
+            if request_audit is not None:
+                request_audit.record_completion(
+                    "QUOTA_EXHAUSTED", usage={"request_count": exc.request_count},
+                    error_type=type(exc).__name__,
+                )
             UsageManager().record_usage(
                 provider, model, {"request_count": exc.request_count},
                 connection_profile_id=connection_profile_id,
             )
             raise
+        except Exception as exc:
+            if request_audit is not None:
+                request_audit.record_completion("ERROR", error_type=type(exc).__name__)
+            raise
+
+        if request_audit is not None:
+            request_audit.record_completion(result.status.name, usage=result.usage)
 
         cost = UsageManager().record_usage(
             provider, model, result.usage,

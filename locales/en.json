@@ -391,5 +391,15 @@
   "export_dialog.incomplete_data": "Incomplete information",
   "export_dialog.enter_series_title": "Enter the series title.",
   "main.export_text": "EXPORT TEXT",
-  "main.export_text_tooltip": "Export text as Manga Cleaner TXT, plain TXT, or Word."
+  "main.export_text_tooltip": "Export text as Manga Cleaner TXT, plain TXT, or Word.",
+  "translator.translation_rules_not_used_for_extraction": "Translation rules are not used in text extraction mode.",
+  "translator.option_subtext_user_title": "Prioritize USER RULES for subtext",
+  "translator.option_subtext_user_description": "When enabled, add a USER RULES heading named \"SUBTEXT PRIORITY:\" and state what the short note should focus on. The prompt looks for this or a clearly equivalent heading; otherwise, it follows core rule 6. The JSON field remains \"subtext\".",
+  "translator.subtext_subtext_user": "💡 User-prioritized subtext: {subtext}",
+  "api_settings.request_history": "API request history",
+  "api_settings.request_history_enable": "Record each API request/response event in the readable local JSON history.",
+  "api_settings.request_history_requests": "Include API REQUEST events. When off, only API RESPONSE events are saved (REQUEST COMPLETE is omitted).",
+  "api_settings.request_history_content": "Capture prompt text and raw provider responses in enabled events (debug data).",
+  "api_settings.request_history_privacy": "Basic history records request metadata in logs/api_requests_YYYYMMDD.json. Detailed mode stores prompt text in API REQUEST events and raw provider bodies in API RESPONSE events; these may contain private page text or other returned content. If API REQUEST events are disabled, only response bodies are captured. Image bytes and credentials are never saved; files remain until you delete them.",
+  "api_settings.request_history_save_failed": "Could not save the API request history settings. Check that the application settings folder is writable."
 }

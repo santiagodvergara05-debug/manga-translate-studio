@@ -26,6 +26,15 @@ Language lists and target-language SFX rules are in `src/backend/languages.py`.
 3. Add target-specific comic SFX examples or conventions to `get_sfx_rule_for_target()` when they materially improve the prompt. Keep examples natural for the target language and avoid changing unrelated language rules.
 4. Review source/target continuity, punctuation, and prompt behavior with representative examples. Describe what was checked in the PR.
 
+## API request history and privacy
+
+The optional inference request history is implemented in `src/backend/request_logger.py`. It is disabled by default and writes readable, indented daily JSON event arrays under `logs/`. Each event has a visible label. Prompt and provider-response capture is a separate opt-in because this content may include page text and user rules. Multiline prompt/response strings are represented as arrays of lines so the JSON remains valid and readable.
+
+- Route supported providers' inference POST attempts through `post_json_with_audit()` and pass the optional `request_audit` argument through the provider interface. This records actual attempts, including retries; do not instrument connection checks or model discovery as inference requests.
+- Keep metadata allowlisted. Never record API keys, authorization headers, endpoint URLs, or image bytes/base64. Store system/page prompt text and full provider response bodies (including error responses) only when the separate content option is explicitly enabled.
+- Logging failures must not interrupt or change a translation request. Report only safe diagnostic details, such as an exception type, through the normal application logger.
+- Keep runtime logs and local request history out of commits. If changing the fields, settings, file location, or retention behavior, update the UI privacy notice, localization catalogs, patch notes, and technical audit together.
+
 ## Add an AI provider
 
 Gemini and Ollama are the implemented providers. OpenAI, xAI, Anthropic, OpenRouter, and DeepSeek are currently unavailable scaffolds: they must remain fail-closed until a complete integration is implemented and verified. Do not treat a visible settings entry as a working provider.

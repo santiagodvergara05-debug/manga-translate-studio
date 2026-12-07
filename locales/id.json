@@ -392,5 +392,15 @@
   "export_dialog.incomplete_data": "Data belum lengkap",
   "export_dialog.enter_series_title": "Masukkan judul seri.",
   "main.export_text": "EKSPOR TEKS",
-  "main.export_text_tooltip": "Ekspor teks sebagai TXT Manga Cleaner, TXT biasa, atau Word."
+  "main.export_text_tooltip": "Ekspor teks sebagai TXT Manga Cleaner, TXT biasa, atau Word.",
+  "translator.translation_rules_not_used_for_extraction": "Aturan terjemahan tidak digunakan dalam mode ekstraksi teks.",
+  "translator.option_subtext_user_title": "Prioritaskan USER RULES untuk subteks",
+  "translator.option_subtext_user_description": "Saat opsi ini aktif, tambahkan judul \"SUBTEXT PRIORITY:\" di USER RULES dan jelaskan fokus catatan singkat. Prompt akan mencari judul ini atau judul lain yang jelas setara; jika tidak menemukannya, prompt mengikuti aturan inti 6. Kolom JSON tetap \"subtext\".",
+  "translator.subtext_subtext_user": "💡 Subteks prioritas pengguna: {subtext}",
+  "api_settings.request_history": "Riwayat permintaan API",
+  "api_settings.request_history_enable": "Catat setiap peristiwa permintaan/respons dalam riwayat JSON lokal yang mudah dibaca.",
+  "api_settings.request_history_requests": "Sertakan peristiwa API REQUEST. Jika dimatikan, hanya peristiwa API RESPONSE yang disimpan (REQUEST COMPLETE dilewati).",
+  "api_settings.request_history_content": "Rekam teks prompt dan respons mentah penyedia pada peristiwa yang aktif (data diagnostik).",
+  "api_settings.request_history_privacy": "Riwayat dasar menyimpan metadata di logs/api_requests_YYYYMMDD.json. Mode terperinci menyimpan teks prompt dalam peristiwa API REQUEST dan isi mentah dalam peristiwa API RESPONSE; keduanya dapat memuat teks halaman pribadi atau konten lain yang dikembalikan. Jika peristiwa API REQUEST dimatikan, hanya isi respons yang direkam. Byte gambar dan kredensial tidak pernah disimpan; file tetap ada sampai Anda menghapusnya.",
+  "api_settings.request_history_save_failed": "Pengaturan riwayat permintaan API tidak dapat disimpan. Pastikan folder pengaturan aplikasi dapat ditulis."
 }

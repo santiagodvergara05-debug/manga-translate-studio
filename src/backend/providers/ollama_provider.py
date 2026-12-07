@@ -6,6 +6,7 @@ from src.backend.providers.base_provider import (
     ProviderStatus,
     DailyQuotaExceeded
 )
+from src.backend.request_logger import post_json_with_audit
 
 # Standard transient HTTP status codes eligible for automatic retries
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
@@ -118,6 +119,7 @@ class OllamaProvider(BaseAIProvider):
         thinking_level: str = "minimal",
         system_prompt: str = "",
         response_mode: str = "translation",
+        request_audit=None,
     ) -> TranslationResult:
         """
         Executes a multimodal translation inference request via Ollama.
@@ -157,7 +159,10 @@ class OllamaProvider(BaseAIProvider):
                     }
                     request_count += 1
                     usage_info["request_count"] = request_count
-                    res = requests.post(url, headers=headers, json=payload, timeout=120)
+                    res = post_json_with_audit(
+                        requests.post, url, request_audit=request_audit, attempt=attempt + 1,
+                        headers=headers, json=payload, timeout=120
+                    )
                     
                     # Handle rate limits and distinguish from exhausted monthly/credit quota
                     if res.status_code == 429:
@@ -242,7 +247,10 @@ class OllamaProvider(BaseAIProvider):
                     }
                     request_count += 1
                     usage_info["request_count"] = request_count
-                    res = requests.post(url, headers=headers, json=payload, timeout=120)
+                    res = post_json_with_audit(
+                        requests.post, url, request_audit=request_audit, attempt=attempt + 1,
+                        headers=headers, json=payload, timeout=120
+                    )
 
                     # Non-retryable client errors
                     if res.status_code in (400, 401, 403, 404):

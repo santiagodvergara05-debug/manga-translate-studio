@@ -73,6 +73,7 @@ class BaseAIProvider(ABC):
         thinking_level: str = "minimal",
         system_prompt: str = "",
         response_mode: str = "translation",
+        request_audit=None,
     ) -> TranslationResult:
         """Sends multimodal payload and returns standardized TranslationResult."""
         pass

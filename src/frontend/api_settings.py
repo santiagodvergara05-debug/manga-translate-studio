@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -21,7 +22,7 @@ from src.backend.ai_client import AIClientManager, FetchModelsWorker
 from src.backend.credential_manager import CredentialManager
 from src.backend.providers.gemini_provider import GeminiProvider
 from src.backend.usage_manager import UsageManager
-from src.utils.i18n import tr
+from src.utils.i18n import get_user_setting, save_user_setting, tr
 
 
 class APISettingsDialog(QDialog):
@@ -134,6 +135,35 @@ class APISettingsDialog(QDialog):
         connection_note.setStyleSheet("color: #888899; font-size: 10px;")
         form.addRow("", connection_note)
         layout.addLayout(form)
+
+        audit_group = QGroupBox(tr("api_settings.request_history"))
+        audit_layout = QVBoxLayout(audit_group)
+        self.request_logging_checkbox = QCheckBox(tr("api_settings.request_history_enable"))
+        self.request_logging_checkbox.setChecked(bool(get_user_setting("api_request_logging", False)))
+        self.request_events_checkbox = QCheckBox(
+            tr("api_settings.request_history_requests")
+        )
+        self.request_events_checkbox.setChecked(
+            bool(get_user_setting("api_request_log_request_events", True))
+        )
+        self.request_content_checkbox = QCheckBox(tr("api_settings.request_history_content"))
+        self.request_content_checkbox.setChecked(bool(get_user_setting("api_request_log_content", False)))
+        self.request_events_checkbox.setEnabled(self.request_logging_checkbox.isChecked())
+        self.request_content_checkbox.setEnabled(self.request_logging_checkbox.isChecked())
+        def update_request_content_option(enabled):
+            if not enabled:
+                self.request_content_checkbox.setChecked(False)
+            self.request_events_checkbox.setEnabled(enabled)
+            self.request_content_checkbox.setEnabled(enabled)
+        self.request_logging_checkbox.toggled.connect(update_request_content_option)
+        audit_note = QLabel(tr("api_settings.request_history_privacy"))
+        audit_note.setWordWrap(True)
+        audit_note.setStyleSheet("color: #888899; font-size: 10px;")
+        audit_layout.addWidget(self.request_logging_checkbox)
+        audit_layout.addWidget(self.request_events_checkbox)
+        audit_layout.addWidget(self.request_content_checkbox)
+        audit_layout.addWidget(audit_note)
+        layout.addWidget(audit_group)
 
         connect_row = QHBoxLayout()
         self.status_label = QLabel(tr("api_settings.credentials_are_stored_in_the_local"))
@@ -628,5 +658,13 @@ class APISettingsDialog(QDialog):
             self.credential_manager.save_connection_profiles(self._profiles, profile_id)
         except (ValueError, OSError) as error:
             self._show_error(str(error))
+            return
+        settings_saved = save_user_setting("api_request_logging", self.request_logging_checkbox.isChecked())
+        settings_saved = save_user_setting(
+            "api_request_log_request_events", self.request_events_checkbox.isChecked()
+        ) and settings_saved
+        settings_saved = save_user_setting("api_request_log_content", self.request_content_checkbox.isChecked()) and settings_saved
+        if not settings_saved:
+            self._show_error(tr("api_settings.request_history_save_failed"))
             return
         self.accept()

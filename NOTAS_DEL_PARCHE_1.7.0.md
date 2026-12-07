@@ -279,3 +279,51 @@ Decisiones recomendadas para iniciar: el TXT normal muestra original y traducci�
 - **Pendiente de activación:** los catálogos modificados requieren aprobación y actualización de huellas con `python tools/check_locales.py --approve`. El comando solicita confirmar cada catálogo.
 - Pendiente de verificación visual: abrir Exportar texto en cada idioma y revisar traducciones, ajuste de botones y textos largos.
 - Se localizó también el botón **EXPORTAR TEXTO** del panel de recursos y su tooltip, que seguían escritos directamente en español. Ambos usan ahora claves de interfaz traducidas en los diez idiomas.
+
+### Subtexto priorizado por USER RULES — Beta 4 — 7 de diciembre de 2026
+
+- Se retiró la pestaña **Contexto del proyecto** y su almacenamiento por carpeta. Las instrucciones específicas ahora se escriben en la pestaña global **Reglas de usuario (tono y lore)**.
+- Se añadió el toggle **Priorizar USER RULES para el subtexto**, subordinado a **Notas de tono (subtexto)**. Solo puede activarse cuando el toggle principal está activo; al apagar el principal, la opción subordinada también se apaga.
+- La descripción del toggle recomienda añadir en USER RULES el título `SUBTEXT PRIORITY:` y explicar debajo qué debe priorizar la nota breve. El prompt busca ese título o uno claramente equivalente; si no lo encuentra, aplica la regla 6 normal.
+- El esquema JSON no cambia: se conserva el mismo campo `subtext`; no se agrega otra propiedad ni cambia su tipo. Las tarjetas muestran una etiqueta localizada que indica cuándo la nota fue priorizada por USER RULES.
+- La opción tiene valor predeterminado apagado y se guarda en las opciones del flujo de traducción. No se aplica al modo de extracción.
+
+#### Revisión pendiente
+
+- Comprobar en GUI que el toggle subordinado se deshabilite y se desmarque al apagar **Notas de tono (subtexto)**, y que ambos valores se guarden/restauren correctamente.
+- Revisar la vista previa y el botón de copiar prompt: activado debe incluir la instrucción de prioridad; desactivado no debe incluirla.
+- Confirmar en una respuesta real que el proveedor devuelve solo el campo subtext existente y que la tarjeta cambia su etiqueta al activar/desactivar la opción.
+- Los catálogos de los diez idiomas recibieron tres claves del control y la etiqueta de tarjeta, además de la clave del aviso de reglas desactivadas en extracción. Falta aprobarlos y actualizar fingerprints mediante `python tools/check_locales.py --approve`; no editar el índice manualmente.
+- No se ejecutó la aplicación ni se hicieron pruebas de interfaz en esta iteración.
+
+
+### Historial de intentos a la API — Beta 4 — 7 de diciembre de 2026
+
+- Se añadió un historial JSON legible separado del log de arranque y errores, en logs/api_requests_YYYYMMDD.json. Se activa desde **Config. API** y queda apagado por defecto.
+- Con el historial activo se registra cada POST real de inferencia, incluidos los reintentos de Gemini y ambas rutas de Ollama. Los eventos api_request, api_response y request_complete se guardan como objetos indentados dentro de un array JSON. Cada objeto muestra una etiqueta NEW EVENT para identificarlo fácilmente.
+- Una segunda opción, también apagada por defecto, añade eventos api_request/api_response por cada intento: texto del prompt de sistema/página antes del envío y cuerpo crudo devuelto por el proveedor después de la respuesta. La interfaz advierte que ese contenido puede ser privado.
+- Los prompts se guardan como arreglos `system_prompt_lines` y `user_message_lines`; en el cuerpo de respuesta, cada texto multilínea también se representa como un arreglo de líneas. Así el JSON sigue siendo válido y los saltos se leen en renglones separados en el editor.
+- Se añadió el ajuste **Incluir eventos API REQUEST**. Al desactivarlo, el historial omite tanto `api_request` como `request_complete` y conserva los eventos `api_response`, incluidos los errores de transporte; el envío a la API no cambia. El ajuste queda activado por defecto para mantener el comportamiento anterior.
+- Las opciones del historial están localizadas en los diez idiomas. El nuevo control se habilita solo cuando el historial está activo, y su estado se guarda en `cache/ui_settings.json`.
+- Corrección: al omitir `API REQUEST` también se omitía por error el vaciado del buffer; ahora el evento de cierre interno siempre fuerza la escritura de las respuestas pendientes, aunque `REQUEST COMPLETE` no se guarde.
+- Los eventos ahora incluyen el nivel de Thinking configurado para Gemini. Si el proveedor informa `thought_tokens`, ese conteo también se adjunta al último `API RESPONSE`, incluso cuando se omiten los eventos de solicitud. No se guarda la cadena interna completa del modelo.
+- Cuando Gemini informa `thoughtsTokenCount` mayor que cero y la captura detallada está activa, el evento `API RESPONSE` también incluye `thinking_summary_lines` si la respuesta trae partes marcadas `thought: true`. Es un resumen legible, no la cadena interna completa; si el proveedor no devuelve texto de resumen, el campo se omite.
+- Se añadió compatibilidad al abrir historiales antiguos por líneas: se migran al array JSON legible y se conserva una copia del archivo anterior. Si el historial no se puede recuperar, se respalda antes de iniciar uno nuevo, evitando que un JSON ilegible bloquee futuras escrituras.
+- Pendiente de comprobar con Gemini que el nivel y los tokens de Thinking aparecen en el evento `API RESPONSE` según los datos que reporte el proveedor.
+- No se escriben claves, cabeceras de autorización, endpoint ni bytes/base64 de imagen. La respuesta cruda del proveedor solo se guarda si está activada la captura detallada. Las pruebas de conexión y consultas de modelos quedan fuera del historial.
+- Si no se puede escribir el historial, la traducción continúa; el error se informa en el log normal sin incluir datos de la solicitud.
+
+### Retención de logs e historial API — Beta 4 — 7 de diciembre de 2026
+
+- El log operativo conserva archivos diarios `translate_session_YYYYMMDD.log` y elimina, al iniciar la aplicación, los diarios más antiguos para mantener como máximo cinco. La fecha queda visible en el nombre del archivo y las entradas conservan la hora.
+- El historial de solicitudes API mantiene un máximo de cinco archivos JSON, cada uno de hasta 2 MiB. Cuando el archivo del día llega al límite, la aplicación continúa en partes numeradas `api_requests_YYYYMMDD_002.json`, etc.; los archivos de fechas anteriores se eliminan al superar el máximo global.
+- Si un evento individual con captura detallada excede 2 MiB, se omite el contenido extenso (prompt/respuesta/resumen) y se conservan los metadatos del evento junto con el motivo de omisión.
+- La retención solo afecta archivos con los nombres de log propios de la aplicación. No se modificó `cache/usage_history.json` ni su límite actual de 10.000 registros, porque alimenta el historial de uso y las estimaciones de gasto.
+
+#### Revisión pendiente
+
+- Confirmar en GUI que los tres ajustes se recuerdan al reiniciar, que las casillas subordinadas se habilitan solo con el historial activo y que al desmarcar API REQUEST quedan únicamente eventos API RESPONSE.
+- Probar manualmente Gemini y Ollama local/nube, incluyendo un reintento por error de red, y revisar que el JSON quede legible, válido y con un objeto por evento.
+- Comprobar que con la captura detallada desactivada no aparecen prompts; con ella activada, verificar que nunca aparecen claves, imagen codificada ni cuerpos de respuesta.
+- Revisar expansión del diálogo de Config. API en resoluciones pequeñas y los textos localizados. Los diez catálogos necesitan la aprobación oficial y actualización de fingerprints mediante python tools/check_locales.py --approve; no editar locales/index.json manualmente.
+- No se ejecutó la aplicación ni pruebas automatizadas en esta iteración.

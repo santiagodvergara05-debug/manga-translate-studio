@@ -392,5 +392,15 @@
   "export_dialog.incomplete_data": "Informations incomplètes",
   "export_dialog.enter_series_title": "Saisissez le titre de la série.",
   "main.export_text": "EXPORTER LE TEXTE",
-  "main.export_text_tooltip": "Exporter le texte au format TXT Manga Cleaner, TXT standard ou Word."
+  "main.export_text_tooltip": "Exporter le texte au format TXT Manga Cleaner, TXT standard ou Word.",
+  "translator.translation_rules_not_used_for_extraction": "Les règles de traduction ne sont pas utilisées en mode extraction de texte.",
+  "translator.option_subtext_user_title": "Prioriser USER RULES pour le sous-texte",
+  "translator.option_subtext_user_description": "Lorsque cette option est activée, ajoutez dans USER RULES le titre \"SUBTEXT PRIORITY:\" et précisez ce que la note courte doit privilégier. Le prompt recherchera ce titre ou un titre clairement équivalent ; sinon, il suivra la règle 6. Le champ JSON reste \"subtext\".",
+  "translator.subtext_subtext_user": "💡 Sous-texte priorisé selon USER RULES : {subtext}",
+  "api_settings.request_history": "Historique des requêtes API",
+  "api_settings.request_history_enable": "Enregistrer chaque événement de requête/réponse dans l’historique JSON local lisible.",
+  "api_settings.request_history_requests": "Inclure les événements API REQUEST. Si désactivé, seuls les événements API RESPONSE sont enregistrés (REQUEST COMPLETE est omis).",
+  "api_settings.request_history_content": "Capturer le texte des prompts et les réponses brutes du fournisseur dans les événements activés (données de diagnostic).",
+  "api_settings.request_history_privacy": "L’historique de base enregistre les métadonnées dans logs/api_requests_YYYYMMDD.json. Le mode détaillé conserve le texte des prompts dans les événements API REQUEST et les corps bruts dans les événements API RESPONSE ; ils peuvent contenir du texte privé de la page ou d’autres contenus renvoyés. Si les événements API REQUEST sont désactivés, seuls les corps des réponses sont capturés. Les octets d’image et identifiants ne sont jamais enregistrés ; les fichiers restent jusqu’à leur suppression.",
+  "api_settings.request_history_save_failed": "Impossible d’enregistrer les paramètres de l’historique API. Vérifiez que le dossier de configuration de l’application est accessible en écriture."
 }

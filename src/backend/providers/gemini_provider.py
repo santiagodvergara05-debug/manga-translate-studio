@@ -8,6 +8,7 @@ from src.backend.providers.base_provider import (
     ProviderStatus, 
     DailyQuotaExceeded
 )
+from src.backend.request_logger import post_json_with_audit
 
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
@@ -118,6 +119,7 @@ class GeminiProvider(BaseAIProvider):
         thinking_level: str = "minimal",
         system_prompt: str = "",
         response_mode: str = "translation",
+        request_audit=None,
     ) -> TranslationResult:
         """
         Executes a multimodal vision inference request against Google Gemini generateContent.
@@ -170,7 +172,10 @@ class GeminiProvider(BaseAIProvider):
             try:
                 request_count += 1
                 usage_info["request_count"] = request_count
-                res = requests.post(url, headers=headers, json=payload, timeout=90)
+                res = post_json_with_audit(
+                    requests.post, url, request_audit=request_audit, attempt=attempt + 1,
+                    headers=headers, json=payload, timeout=90
+                )
 
                 # Handle HTTP 429 (Rate limits vs Daily quota exhaustion)
                 if res.status_code == 429:

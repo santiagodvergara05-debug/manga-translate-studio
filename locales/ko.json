@@ -392,5 +392,15 @@
   "export_dialog.incomplete_data": "정보가 부족합니다",
   "export_dialog.enter_series_title": "시리즈 제목을 입력하세요.",
   "main.export_text": "텍스트 내보내기",
-  "main.export_text_tooltip": "텍스트를 Manga Cleaner TXT, 일반 TXT 또는 Word 형식으로 내보냅니다."
+  "main.export_text_tooltip": "텍스트를 Manga Cleaner TXT, 일반 TXT 또는 Word 형식으로 내보냅니다.",
+  "translator.translation_rules_not_used_for_extraction": "텍스트 추출 모드에서는 번역 규칙을 사용하지 않습니다.",
+  "translator.option_subtext_user_title": "서브텍스트에서 USER RULES 우선 적용",
+  "translator.option_subtext_user_description": "이 옵션을 켜면 USER RULES에 \"SUBTEXT PRIORITY:\" 제목을 추가하고 짧은 메모에서 중점적으로 다룰 내용을 적으세요. 프롬프트는 이 제목이나 명확히 같은 의미의 제목을 찾으며, 없으면 기본 규칙 6을 따릅니다. JSON 필드는 \"subtext\" 그대로입니다.",
+  "translator.subtext_subtext_user": "💡 USER RULES 우선 서브텍스트: {subtext}",
+  "api_settings.request_history": "API 요청 기록",
+  "api_settings.request_history_enable": "각 API 요청/응답 이벤트를 읽기 쉬운 로컬 JSON 기록에 저장합니다.",
+  "api_settings.request_history_requests": "API REQUEST 이벤트 포함. 끄면 API RESPONSE 이벤트만 저장하고 REQUEST COMPLETE는 생략합니다.",
+  "api_settings.request_history_content": "활성화된 이벤트의 프롬프트 텍스트와 제공자의 원시 응답을 기록합니다(디버그 데이터).",
+  "api_settings.request_history_privacy": "기본 기록은 logs/api_requests_YYYYMMDD.json에 메타데이터를 저장합니다. 상세 모드에서는 API REQUEST 이벤트에 프롬프트 텍스트를, API RESPONSE 이벤트에 제공자의 원시 응답 본문을 저장합니다. 페이지의 비공개 텍스트나 기타 반환 콘텐츠가 포함될 수 있습니다. API REQUEST 이벤트를 끄면 응답 본문만 기록합니다. 이미지 바이트와 인증 정보는 저장하지 않으며 파일은 직접 삭제할 때까지 유지됩니다.",
+  "api_settings.request_history_save_failed": "API 요청 기록 설정을 저장할 수 없습니다. 앱 설정 폴더에 쓰기 권한이 있는지 확인하세요."
 }
