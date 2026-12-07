@@ -5,13 +5,15 @@ Manages layout components, asynchronous batch translation queues, rate limiting,
 provider usage summaries, and bidirectional synchronization with the canvas and translation engine.
 """
 
+import html
 import os
 import re
-import cv2
 import time
-import html
-import numpy as np
+from collections import OrderedDict
 from enum import Enum, auto
+
+import cv2
+import numpy as np
 
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
@@ -66,6 +68,8 @@ class PageState(Enum):
 class MainWindow(QMainWindow):
     """Main window controller for Manga Translate Studio."""
 
+    IMAGE_CACHE_MAX_BYTES = 128 * 1024 * 1024
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle(tr("main.app_name_v_version_script_generator", app_name=Config.APP_NAME, version=Config.VERSION))
@@ -101,7 +105,8 @@ class MainWindow(QMainWindow):
         # Image sessions & persistent state maps
         self.current_img_path = None
         self.current_project_dir = None
-        self.image_sessions = {}
+        self.image_sessions = OrderedDict()
+        self._image_cache_bytes = 0
         self.page_states = {}
 
         self.init_ui()
@@ -1037,6 +1042,7 @@ class MainWindow(QMainWindow):
         if p:
             self.current_project_dir = p
             self.image_sessions.clear()
+            self._image_cache_bytes = 0
             self.page_states.clear()
             self.file_list.clear()
             self.translator_page.page_bubbles_data.clear()
@@ -1078,6 +1084,7 @@ class MainWindow(QMainWindow):
 
         if path_real in self.image_sessions:
             img = self.image_sessions[path_real]
+            self.image_sessions.move_to_end(path_real)
             self.canvas.set_image(img)
         else:
             try:
@@ -1092,13 +1099,29 @@ class MainWindow(QMainWindow):
                         img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
                     self.canvas.set_image(img)
-                    self.image_sessions[path_real] = img
+                    self._cache_page_image(path_real, img)
                 else:
                     QMessageBox.warning(self, tr("main.image_decode_error"), tr("main.failed_to_decode_image_file_basename", basename=os.path.basename(path_real)))
             except Exception as e:
                 QMessageBox.warning(self, tr("main.image_load_error"), tr("main.could_not_load_image_file_e", e=e))
 
         self.translator_page.load_page_state(path_real)
+
+    def _cache_page_image(self, path: str, image) -> None:
+        """Cache decoded pages up to a fixed RAM budget; translation maps are independent."""
+        image_bytes = int(getattr(image, "nbytes", 0) or 0)
+        if image_bytes <= 0 or image_bytes > self.IMAGE_CACHE_MAX_BYTES:
+            return
+
+        previous = self.image_sessions.pop(path, None)
+        if previous is not None:
+            self._image_cache_bytes -= int(getattr(previous, "nbytes", 0) or 0)
+        self.image_sessions[path] = image
+        self._image_cache_bytes += image_bytes
+
+        while self._image_cache_bytes > self.IMAGE_CACHE_MAX_BYTES and self.image_sessions:
+            _, evicted = self.image_sessions.popitem(last=False)
+            self._image_cache_bytes -= int(getattr(evicted, "nbytes", 0) or 0)
 
     def toggle_all_files(self, checked):
         """Toggles check state for all items in the assets list."""

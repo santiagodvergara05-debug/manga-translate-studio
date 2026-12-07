@@ -17,7 +17,7 @@ Esta decisión reemplaza la parte de persistencia de archivos de la sección 2 d
 - `src/backend/ai_client.py`: paso del modo seleccionado por el worker al proveedor.
 - `src/backend/translator.py`: selector de modo, opciones, prompt mostrado, editor por página, guardado de sesión y flujo de exportación de guiones.
 - `src/frontend/main_window.py`, `src/frontend/project_reset.py`: estados, lote, cambio de carpeta y limpieza de resultados en memoria.
-- `src/utils/config.py`, catálogos de `locales/`, `README.md`, `ROADMAP_NEXT_MAJOR_VERSION.md` y `NOTAS_DEL_PARCHE_1.7.0.md`.
+- `src/utils/config.py`, catálogos de `locales/`, `README.md` y `ROADMAP_NEXT_VERSION_1.7.1.md`.
 
 ## Limpieza hecha durante la auditoría
 
@@ -166,7 +166,7 @@ Este apartado deja el punto de continuación para retomar el trabajo en el mismo
 4. **Validar el formato Manga Cleaner contra 1.6.0.** Exportar únicamente traducciones revisadas. Comparar `<translation>`, `Image N [nombre real]`, `-`, `//`, páginas vacías, cabecera/footer y caracteres Unicode contra un `.TXT` conocido que abra Manga Cleaner. Asegurar que no entren originales, subtexto ni significado SFX.
 5. **Validar TXT normal.** Exportar Original, Traducción y Ambos desde páginas de extracción y de traducción. Confirmar encabezado `Image N [nombre]`, orden de páginas y entidades, etiquetas claras, texto multilínea y Unicode. Activar notas cuando haya valores para comprobar `subtext`/`sfx_meaning`; revisar que no aparezcan al elegir solo Traducción.
 6. **Validar DOCX.** En el `venv`, instalar/actualizar dependencias desde `requirements.txt` si `python-docx` no está presente. Exportar los tres modos, abrir el resultado en Word o LibreOffice y verificar que es documento de texto sin imágenes de página, mantiene orden y Unicode y muestra notas solo cuando se habilitan.
-7. **Corregir defectos y actualizar documentos.** Resolver hallazgos antes de añadir opciones. Registrar cada cambio y resultado de prueba en `NOTAS_DEL_PARCHE_1.7.0.md` y esta auditoría; mantener la separación de responsabilidades y no mover el JSON de intercambio de IA a los módulos de exportación.
+7. **Corregir defectos y actualizar documentos.** Resolver hallazgos antes de añadir opciones. Registrar los resultados de prueba en la auditoría técnica y las novedades destinadas a usuarios en las notas públicas de release; mantener la separación de responsabilidades y no mover el JSON de intercambio de IA a los módulos de exportación.
 8. **Cerrar la puerta de calidad antes del release.** Localizar todas las cadenas nuevas del diálogo/estados y explicar los modos en la ayuda. Ejecutar el checker oficial de locales desde el Python correcto del `venv`; revisar traducciones, catálogos y huellas mediante el flujo oficial, sin editar hashes manualmente. Luego probar Gemini y Ollama (éxito, vacío, JSON malformado/truncado y error), lote/cancelación/cierre, pacing por proveedor y el build limpio.
 9. **PDF, al final.** Solo después de estabilizar y revisar los otros tres formatos, diseñar el PDF de texto sin imágenes. Verificar fuentes CJK, paginación, saltos, selección de contenido, notas y soporte en el ejecutable empaquetado.
 
@@ -337,3 +337,30 @@ Este apartado deja el punto de continuación para retomar el trabajo en el mismo
 - Confirmar visualmente el nuevo checkbox y probar que, apagado, no se escriban `api_request` ni `request_complete`, pero sí respuestas HTTP y errores de transporte. El filtro es solo de historial y no debe alterar el envío.
 - Comprobar en un envío real que `thinking_level` coincida con el nivel efectivo enviado a Gemini y que `thought_tokens` aparezca en `api_response` cuando el proveedor reporte ese uso; no almacenar texto de razonamiento interno.
 - Confirmar que `thinking_summary_lines` solo aparezca con captura detallada activa, `thoughtsTokenCount > 0` y una parte de respuesta `thought: true` con texto.
+
+## Fase Beta 5 — optimización y deuda técnica — 7 de diciembre de 2026
+
+### Cambios implementados
+
+- `MainWindow.image_sessions` ahora es una caché LRU limitada a 128 MiB de arreglos NumPy decodificados. Una imagen que supere por sí sola el presupuesto no se almacena; las páginas evictadas se leen nuevamente del archivo si el usuario vuelve a ellas. Los resultados por página permanecen en sus mapas separados.
+- `MangaCanvas` ya no conserva una referencia al arreglo NumPy después de construir el `QPixmap` con copia propia. El reset detecta el estado visual mediante `has_image`. El presupuesto de 128 MiB cubre solo la caché NumPy; el pixmap de la página visible y el resto de Qt no están incluidos.
+- `MultimodalTranslationWorker.run()` limpia las referencias a prompt de usuario/sistema y credenciales en `finally`, tanto al terminar bien como ante errores. `APIRequestAudit.release()` limpia sus prompts y eventos después del cierre de la auditoría. Es liberación de referencias administrada por Python, no borrado seguro de memoria física.
+- `UsageManager.record_usage()` ahora usa `_read_cached_json()` en vez de abrir y parsear siempre el historial, y actualiza la firma de la caché luego de escribir. Mantiene los 10.000 registros para preservar estimaciones e historial; no se descartan datos de uso.
+- El historial de uso muestra como máximo 250 filas en la tabla; para totales filtra los registros completos. Se conservó este comportamiento y no se añadieron copias en UI.
+- `i18n` carga el catálogo activo y mantiene el índice pequeño en caché; no carga todos los catálogos de idioma durante el arranque. Se conservan todas las claves e identificadores de traducción.
+
+### Revisión de código muerto y organización
+
+- No se eliminó ninguna función como «código muerto» por falta de referencias textuales solamente. Las señales y callbacks de Qt, los puntos de extensión de proveedores y los contratos compatibles pueden no tener invocadores directos dentro del repositorio.
+- `ProviderScaffold` y los proveedores aún no implementados están registrados intencionalmente y fallan de forma cerrada. `Paths.ensure_directories` y `CredentialManager.update_provider_credentials` permanecen como contratos de compatibilidad documentados en la auditoría anterior.
+- Las claves de catálogo que quedaron sin uso tras quitar la persistencia de extracción se conservan por la instrucción explícita del usuario; no se tocaron los IDs ni huellas.
+- `main_window.py` y `translator.py` ya agrupan métodos en torno a flujo de lote, exportación, navegación, opciones y edición. No se hizo una ordenación masiva de métodos ni una división arquitectónica durante la optimización: sin compilación/runtime disponible, mover callbacks Qt por estética añadiría riesgo y no reduce memoria ni deuda funcional. Una extracción por componentes debe ser un refactor separado con validación de GUI.
+- Los JSON de uso y configuración son pequeños/limitados y el caché evita parseos repetidos; el historial API está limitado a cinco archivos de 2 MiB y solo se relee el conjunto correspondiente al día que recibe eventos. No se alteró el contrato JSON legible ni el esquema de traducción.
+
+### Riesgos y verificación pendiente
+
+- Validar en Windows un capítulo de muchas imágenes y comprobar que la caché no supera 128 MiB, que se vuelven a decodificar las páginas desalojadas y que traducciones/extracciones siguen intactas al navegar, cambiar modo, exportar y reiniciar proyecto.
+- Hacer un envío API con captura detallada y confirmar que el worker deja vacíos los prompts/credenciales y que la auditoría vacía su buffer después de escritura y ante fallo. No afirmar borrado físico seguro de memoria.
+- Validar que `usage_history.json` conserva conteos y totales después de muchas escrituras, y que una modificación externa invalida la caché por firma (mtime/tamaño).
+- No se pudo ejecutar Python, compilación ni GUI en este entorno; el launcher y el intérprete de `venv` fueron bloqueados antes de iniciar. `git diff --check` sí se ejecutó y solo mostró avisos de conversión LF/CRLF preexistentes.
+- La inspección de código muerto fue estática y dirigida, no un análisis completo con linter. No se encontró base segura para borrar más funciones o claves sin comprobación de consumidores externos y de callbacks dinámicos.

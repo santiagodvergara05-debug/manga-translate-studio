@@ -18,6 +18,7 @@ DEFAULT_TABLES = {
     "prices": [],
     "rpd_tracking": {},
 }
+MAX_USAGE_HISTORY_RECORDS = 10_000
 
 # Migration fingerprints only: these identify and remove version-1 sample rows.
 # They are never loaded as active prices or limits.
@@ -290,16 +291,15 @@ class UsageManager:
             "cost_usd": cost,
         }
         with self._lock:
-            try:
-                with open(self.history_path, "r", encoding="utf-8") as stream:
-                    history = json.load(stream)
-                if not isinstance(history, list):
-                    history = []
-            except (FileNotFoundError, OSError, json.JSONDecodeError):
-                history = []
+            cached_history = self._read_cached_json(self.history_path, [])
+            history = list(cached_history) if isinstance(cached_history, list) else []
             history.append(event)
-            self._atomic_json_write(self.history_path, history[-10000:])
-            self._json_cache.pop(self.history_path, None)
+            history = history[-MAX_USAGE_HISTORY_RECORDS:]
+            self._atomic_json_write(self.history_path, history)
+            stat = os.stat(self.history_path)
+            self._json_cache[self.history_path] = (
+                (stat.st_mtime_ns, stat.st_size), history
+            )
             if provider.lower() == "gemini":
                 self._increment_gemini_rpd_locked(
                     connection_profile_id or "legacy", model, event["requests"]

@@ -2,6 +2,122 @@
 
 Thank you for contributing. This guide covers code, manga translation languages, AI providers, and community price references. For **application interface translations**, follow [TRANSLATION.md](TRANSLATION.md), which is the source of truth for catalog workflow, credits, human audits, and localization policy.
 
+## Development setup
+
+The application is currently developed and packaged for 64-bit Windows with Python 3.13. Git is required to work with the source repository.
+
+```powershell
+git clone https://github.com/santiagodvergara05-debug/manga-translate-studio.git
+Set-Location manga-translate-studio
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python main.py
+```
+
+Run the locale release checker, syntax checks, and relevant manual UI/provider checks for the areas you change. The pull-request checklist below contains the syntax-check command and expected reporting. Do not describe checks as passed unless they were actually run.
+
+## Build a Windows distribution
+
+Install PyInstaller in the active virtual environment and run the repository build script:
+
+```powershell
+python -m pip install PyInstaller
+python build_exe.py
+```
+
+`build_exe.py` runs the locale release checker, packages the executable and runtime resources, and verifies required output files. Distribute the complete `dist/MangaTranslate/` directory, not only `MangaTranslate.exe`; its `MangaTranslate_Data/` directory contains required bundled dependencies and resources. Persistent `cache/`, `logs/`, `translations/`, and `processed/` directories are placed alongside the executable. The build script is the maintained packaging entry point; a PyInstaller `.spec` file is not tracked by the repository.
+
+## Project directory map
+
+This tree describes source-controlled project files and the active working documentation. It omits virtual environments, build outputs, and user runtime data. Runtime directories are documented separately below.
+
+```text
+Manga Translate Studio/
+├── .github/
+│   └── Ui.png                         # Repository UI screenshot
+├── .gitignore                         # Excludes local settings, logs, and build output
+├── assets/                            # App icons and page-status SVG icons
+│   ├── icon.ico, icon.png, icon.svg
+│   └── icon_*.svg                     # Page-state icons
+├── locales/                           # Ten UI catalogs and their manifest
+│   ├── ar.json, en.json, es.json, fr.json, id.json
+│   ├── ja.json, ko.json, pt-BR.json, zh-CN.json, zh-TW.json
+│   └── index.json                     # Catalog list and verification fingerprints
+├── Pricing_Models_Providers/          # Optional community price references
+│   ├── PRICING_TABLES.md              # Pricing JSON schema and contribution rules
+│   ├── google_models.json
+│   └── ollama_models.json
+├── src/
+│   ├── backend/
+│   │   ├── exporting/                 # Read-only export document and TXT/DOCX renderers
+│   │   │   ├── __init__.py
+│   │   │   ├── document.py
+│   │   │   ├── plain_text.py
+│   │   │   └── word.py
+│   │   ├── providers/                 # Provider contract, active providers, inactive scaffolds
+│   │   │   ├── anthropic_provider.py
+│   │   │   ├── base_provider.py
+│   │   │   ├── deepseek_provider.py
+│   │   │   ├── gemini_provider.py
+│   │   │   ├── ollama_provider.py
+│   │   │   ├── openai_provider.py
+│   │   │   ├── openrouter_provider.py
+│   │   │   └── xai_provider.py
+│   │   ├── ai_client.py               # Provider dispatch, workers, and request pacing
+│   │   ├── credential_manager.py      # Credentials and saved provider profiles
+│   │   ├── languages.py               # Translation language and SFX rules
+│   │   ├── prompt_manager.py          # Prompt and extraction options
+│   │   ├── request_logger.py          # Optional API request/response history
+│   │   ├── translation_script.py      # Manga Cleaner TXT script handling
+│   │   ├── translator.py              # Translation/extraction workflow and editor
+│   │   └── usage_manager.py           # Usage history, prices, and Gemini RPD
+│   ├── frontend/                      # Main window, dialogs, canvas, and widgets
+│   │   ├── api_settings.py
+│   │   ├── canvas.py
+│   │   ├── export_dialog.py
+│   │   ├── help_system.py
+│   │   ├── main_window.py
+│   │   ├── project_reset.py
+│   │   ├── styles.qss
+│   │   ├── usage_pricing.py
+│   │   └── widgets.py
+│   └── utils/                         # Config, paths, logging, and UI localization
+│       ├── config.py
+│       ├── i18n.py
+│       ├── logger.py
+│       └── paths.py
+├── tools/
+│   ├── check_locales.py               # Catalog validation and release gate
+│   ├── extract_strings.py             # UI string extraction/review report
+│   └── migrate_to_tr.py               # Localization migration helper
+├── CONTRIBUTING.md                    # Development and contribution guide
+├── LICENSE                            # Apache License 2.0
+├── README.md                          # User-facing project overview
+├── ROADMAP_NEXT_VERSION_1.7.1.md      # Active plan for the next minor release
+├── TECHNICAL_AUDIT_1.7.0.md           # 1.7.0 implementation and validation audit
+├── TECHNICAL_AUDIT_1.7.1.md           # 1.7.1 planning research
+├── TRANSLATION.md                     # UI catalog workflow and review policy
+├── build_exe.py                       # Windows PyInstaller build and checks
+├── generate_icons.py                  # Application icon generation utility
+├── main.py                            # Application entry point
+└── requirements.txt                   # Pinned Python dependencies
+```
+
+The former `ROADMAP_NEXT_MAJOR_VERSION.md` was replaced by `ROADMAP_NEXT_VERSION_1.7.1.md`; the old name is intentionally not listed. The technical `CHANGELOG_1.6.0.md` was removed after the public 1.6.0 release notes were updated on GitHub.
+
+### Runtime and generated files
+
+`Paths` creates these writable directories next to the source checkout or packaged executable. They are excluded from Git and their contents depend on the user's settings and activity:
+
+- `cache/` — local credentials/profiles, prompt settings, prices, UI settings, usage history, and user rules.
+- `logs/` — operational logs and optional API request history.
+- `translations/` — exported translation scripts and documents.
+- `processed/` — application output/staging data.
+- `build/` and `dist/` — temporary and final PyInstaller outputs.
+
+Do not add these runtime files, personal configuration, or build outputs to a source commit.
+
 ## Code of conduct
 
 Be respectful and constructive. Discuss code and technical choices without attacking people. Harassment, personal attacks, and sharing private information without permission are not acceptable. Maintainers may take action when behavior harms the community.

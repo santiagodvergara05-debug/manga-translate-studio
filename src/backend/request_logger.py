@@ -343,6 +343,12 @@ class APIRequestAudit:
             self._queue_event(record)
         self._flush_events()
 
+    def release(self) -> None:
+        """Drop prompt/response content as soon as this request audit is complete."""
+        self._pending_events.clear()
+        self.system_prompt = ""
+        self.user_prompt = ""
+
 
 def post_json_with_audit(post_method, url: str, *, request_audit=None,
                          attempt: int = 1, **kwargs):

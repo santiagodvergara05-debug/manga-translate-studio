@@ -223,6 +223,8 @@ class AIClientManager:
                 response_mode=response_mode,
                 request_audit=request_audit,
             )
+            if request_audit is not None:
+                request_audit.record_completion(result.status.name, usage=result.usage)
         except DailyQuotaExceeded as exc:
             if request_audit is not None:
                 request_audit.record_completion(
@@ -238,9 +240,9 @@ class AIClientManager:
             if request_audit is not None:
                 request_audit.record_completion("ERROR", error_type=type(exc).__name__)
             raise
-
-        if request_audit is not None:
-            request_audit.record_completion(result.status.name, usage=result.usage)
+        finally:
+            if request_audit is not None:
+                request_audit.release()
 
         cost = UsageManager().record_usage(
             provider, model, result.usage,
@@ -326,3 +328,10 @@ class MultimodalTranslationWorker(QThread):
         except Exception as e:
             logger.error(f"[AI_WORKER] Unexpected error on {self.image_path}: {e}")
             self.error.emit(self.image_path, str(e))
+        finally:
+            # The request is complete; do not keep prompts or credentials on the worker.
+            self.full_prompt = ""
+            self.system_prompt = ""
+            self.api_key = ""
+            self.ollama_url = ""
+            self.ollama_token = ""

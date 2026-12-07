@@ -77,7 +77,7 @@ class ProjectResetController:
                 and translator.lbl_api_status.isVisible())
         )
 
-        has_canvas_img = bool(canvas is not None and getattr(canvas, "cv_img", None) is not None)
+        has_canvas_img = bool(canvas is not None and getattr(canvas, "has_image", False))
 
         if not has_project_data and not has_canvas_img:
             return False
@@ -108,6 +108,8 @@ class ProjectResetController:
         # Clear internal image sessions and queue tracking collections
         if hasattr(mw, "image_sessions"):
             mw.image_sessions.clear()
+            if hasattr(mw, "_image_cache_bytes"):
+                mw._image_cache_bytes = 0
         if hasattr(mw, "page_states"):
             mw.page_states.clear()
         if hasattr(mw, "batch_queue"):

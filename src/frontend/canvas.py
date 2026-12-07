@@ -38,7 +38,7 @@ class MangaCanvas(QGraphicsView):
         self.image_item = QGraphicsPixmapItem()
         self.scene.addItem(self.image_item)
 
-        self.cv_img = None
+        self.has_image = False
         self.is_locked = False
 
         # Visual indicator overlay displayed during active background processing
@@ -61,8 +61,8 @@ class MangaCanvas(QGraphicsView):
         Args:
             cv_img (numpy.ndarray or None): NumPy image buffer formatted in RGB or RGBA.
         """
-        self.cv_img = cv_img
         if cv_img is None:
+            self.has_image = False
             self.image_item.setPixmap(QPixmap())
             self.scene.setSceneRect(0, 0, 0, 0)
             self.verticalScrollBar().setValue(0)
@@ -78,6 +78,7 @@ class MangaCanvas(QGraphicsView):
         # Use an explicit copy to guarantee memory stability across Qt threads
         self.image_item.setPixmap(QPixmap.fromImage(q_img.copy()))
         self.scene.setSceneRect(0, 0, w, h)
+        self.has_image = True
         self.verticalScrollBar().setValue(0)
 
     def set_locked(self, locked: bool):
