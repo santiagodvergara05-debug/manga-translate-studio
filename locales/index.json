@@ -7,58 +7,58 @@
     "es": {
       "english_name": "Spanish",
       "native_name": "Español",
-      "verified_source_sha256": "b1c29a74d171305db40660b97e3aecd64bc7fe4dbb991eaa30e74c2128c33d2b",
-      "catalog_sha256": "13c4c62e6534d8ead3d20a84d69c49b2f851394c21eab4b3ad5148ef36d8e14e"
+      "verified_source_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40",
+      "catalog_sha256": "4e19a49cecebfcfb0ec78f15fb7e4ab3c610e14d21eda012da93b331d97816ca"
     },
     "pt-BR": {
       "english_name": "Portuguese (Brazil)",
       "native_name": "Português (Brasil)",
-      "verified_source_sha256": "03365b427dae6b87974600c05f0ac77503fedc4560d05f220bf2b5764b46e028",
-      "catalog_sha256": "e3fd78b347f9501e8caa429cc4fbd41f9f5182dd955e23460e58c8caf5c331d0"
+      "verified_source_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40",
+      "catalog_sha256": "f6dc61dced4e4662fb47df06a0cc03940e7001f0fb2348964be9aea59ef8ec94"
     },
     "fr": {
       "english_name": "French",
       "native_name": "Français",
-      "verified_source_sha256": "03365b427dae6b87974600c05f0ac77503fedc4560d05f220bf2b5764b46e028",
-      "catalog_sha256": "77dfe4490f991b4fd3f5daa92f247be0b81a9505a299368e92acde717b23d4c0"
+      "verified_source_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40",
+      "catalog_sha256": "7502b916df00608cb04a4f2672ac7c735a69d1ae2d4499276be4807e300cacf6"
     },
     "zh-CN": {
       "english_name": "Chinese (Simplified)",
       "native_name": "简体中文",
-      "verified_source_sha256": "03365b427dae6b87974600c05f0ac77503fedc4560d05f220bf2b5764b46e028",
-      "catalog_sha256": "b2e76bbecd3de7e1fa668fc4a385a1c715454442f913a67afc957a68a23960a3"
+      "verified_source_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40",
+      "catalog_sha256": "0898f12a2d9b6a970fd5955f61a0d98d6d489f6ed649c2fb024e24ee31f19e69"
     },
     "zh-TW": {
       "english_name": "Chinese (Traditional)",
       "native_name": "繁體中文",
-      "verified_source_sha256": "03365b427dae6b87974600c05f0ac77503fedc4560d05f220bf2b5764b46e028",
-      "catalog_sha256": "7c729db718c727ab949b2508d0c59e2429bf216cd2a560de7ae1b090341ba781"
+      "verified_source_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40",
+      "catalog_sha256": "2368f43b5e2bc816919618289278174aea09d5e087ef0c9bdde3eb0d8dbba084"
     },
     "ko": {
       "english_name": "Korean",
       "native_name": "한국어",
-      "verified_source_sha256": "03365b427dae6b87974600c05f0ac77503fedc4560d05f220bf2b5764b46e028",
-      "catalog_sha256": "402f73924ebfa72f4cbc1a02696fe7fd754b2d029aedf260d665c861c2b4ecc7"
+      "verified_source_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40",
+      "catalog_sha256": "f53fc1298205cfbe76d1a9af7bae1793003190c413dd01153f84e4d6903df4ba"
     },
     "ja": {
       "english_name": "Japanese",
       "native_name": "日本語",
-      "verified_source_sha256": "03365b427dae6b87974600c05f0ac77503fedc4560d05f220bf2b5764b46e028",
-      "catalog_sha256": "7212aaa6811b032cc6f10d1c3ff25815e9482bd340beeed2405f4f64acb27f7c"
+      "verified_source_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40",
+      "catalog_sha256": "2d85fd8a5c9e988e49b78267e81b6b25b00c6149c09edce77f80a2d529c99804"
     },
     "id": {
       "english_name": "Indonesian",
       "native_name": "Bahasa Indonesia",
-      "verified_source_sha256": "03365b427dae6b87974600c05f0ac77503fedc4560d05f220bf2b5764b46e028",
-      "catalog_sha256": "2579a1f68ee648adf9f4397c6cd159b5d437e1aa67d6bcb0bc58b68115f385bf"
+      "verified_source_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40",
+      "catalog_sha256": "cf53f1d206ab4ba9550f89b1fac967495d275a9e21181d5dfd83074d7e92ab00"
     },
     "ar": {
       "english_name": "Arabic",
       "native_name": "العربية",
-      "verified_source_sha256": "03365b427dae6b87974600c05f0ac77503fedc4560d05f220bf2b5764b46e028",
-      "catalog_sha256": "0551663e4770e4617959076620ae9cdcf090cdf40ee977111994a82cf3c5c670"
+      "verified_source_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40",
+      "catalog_sha256": "6f860cf3abf67d8cb61d2e3280edd37e1896cdf8f9887a634faa719815be3318"
     }
   },
   "schema_version": 1,
-  "source_catalog_sha256": "b1c29a74d171305db40660b97e3aecd64bc7fe4dbb991eaa30e74c2128c33d2b"
+  "source_catalog_sha256": "27feece34975007219290900dce94b0fd52b4846e5dc36e8cf0652b9626abf40"
 }

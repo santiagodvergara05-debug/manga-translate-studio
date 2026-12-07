@@ -63,20 +63,20 @@ This decision supersedes the file-persistence portion of section 2 of the roadma
 - **Session persistence is intentionally absent:** closing the application or resetting the project discards in-memory results. Users can export text using the available formats; the AI JSON must not be reused as a project file.
 - **In-app Help pending:** the README and roadmap describe the separation; a localized explanation of both modes still needs to be added to the Help tab.
 - **“Rule 7” reference needs clarification:** the user described it as the rule for “clear + onomatopoeia,” but rule 7 in the repository's current `DEFAULT_CORE_RULES` defines the no-text-page response (`{"bubbles": []}`). The extraction prompt does not concatenate the translation rules; it uses its own exact-transcription and SFX-category instructions. Confirm which rule should be retained before finalizing the prompt, to avoid carrying translation rules into extraction or confusing the numbering.
-- **Locale catalogs pending official approval:** the mode strings are present in the catalogs, but some new values remain in English. `python tools/check_locales.py --release` was not run; the changed keys and fingerprints must be reviewed through the official workflow before packaging. Do not edit fingerprints manually.
+- **Locale catalogs structurally approved — December 7, 2026:** the active extraction labels were translated and 65 unused catalog IDs were removed. The user ran the official approval and release commands for all nine secondary catalogs; each reported 0 errors and 0 warnings across 337 source keys. Translation fluency and visual review remain separate from structural approval.
 - **1.6.0 Windows validation pending:** static review of its fixes was completed in the phase 3 section below. Runtime, locale, and executable checks remain outstanding.
 - **Provider coverage pending:** the code adapts Gemini and both Ollama routes; valid, empty, malformed/truncated responses and real errors still need to be verified for each available integration.
 - **Batch status text:** `translator.extraction_page_processed` says empty pages are also saved. This refers to session state, not disk persistence; review the wording so it does not imply a file save.
-- **Orphaned catalog keys:** translations remain for the removed JSON project buttons and messages. They have no references under `src/`, but removing them requires regenerating approved fingerprints with `tools/check_locales.py --approve`; metadata and hashes were not edited manually during this audit.
+- **Catalog cleanup:** a static scan of project Python files identified 65 source keys with no code references. Those obsolete keys were removed from `en.json` and all nine translated catalogs. Dynamically generated Thinking-level and page-state keys were retained. Re-approve the catalogs with `tools/check_locales.py --approve`; do not edit fingerprints manually.
 
 ## Checks performed
 
 | Check | Result |
 |---|---|
 | Global search for extraction JSON project files, pending metadata, and `project_root` | No runtime references remained after cleanup. |
-| Structural parsing of the ten JSON catalogs with PowerShell | Passed. This does not verify fingerprints or translation quality. |
+| Structural parsing, key parity, and named-placeholder comparison for all ten catalogs with PowerShell | Passed. This does not refresh fingerprints or verify translation quality. |
 | `git diff --check` | No whitespace errors; Git reported normal LF/CRLF conversion notices in the Windows checkout. |
-| `python tools/check_locales.py --release` | Attempted; the Windows launcher could not start `python.exe` before the checker ran. |
+| `python tools/check_locales.py --approve` / `--release` | User ran both commands in the project `venv`; all nine catalogs were approved and `--release` reported 0 errors and 0 warnings (337 source keys each). |
 | Compilation, GUI, APIs, and executable | Not run; these require the developer's Windows/Python environment. |
 
 ## Outcome
@@ -176,7 +176,7 @@ This section records the continuation point for resuming work in the same order.
 - Confirm the success status text in Text Extraction mode; the earlier screenshot showed “Translation generated successfully,” but the extraction branch should display an extraction status.
 - Clarify the reference to “rule 7 (clear + onomatopoeia)” against the current translation prompt's rule 7, which defines a no-text page. Do not copy a rule into the extraction prompt until its intent is identified.
 - Review `translator.extraction_page_processed` so it does not promise saving to disk when results remain only in the session.
-- Review catalogs for orphaned keys from the removed JSON project; remove them only together with official locale verification.
+- Remove unreferenced catalog IDs only after confirming they have no runtime or dynamically constructed references; the 1.7.0 cleanup removed 65 such keys. Complete official locale approval and release checks before packaging.
 - Keep the `MainWindow.image_sessions` memory risk visible for large chapters and choose a cache policy only based on measurements.
 - Do not remove unavailable provider scaffolds or compatibility-retained helpers (`CredentialManager.update_provider_credentials`, `Paths.ensure_directories`, `IconProvider.lock`) in this phase without checking external consumers.
 - Original and Translation export as independent lists; no 1:1 mapping is promised. Keep this behavior unless an explicit association is agreed and designed.
@@ -193,11 +193,11 @@ This section records the continuation point for resuming work in the same order.
 
 ### Export observations — December 6, 2026
 
-- **Stale batch notice:** replaced at runtime by the localized `main.all_pages_completed` label and count. It no longer displays “Save all to .TXT,” a button that has been removed. The old `main.all_pages_successful_count_total_batch` key remains unused in the catalogs; removing it requires the official verification/fingerprint process, not manual deletion.
+- **Stale batch notice:** replaced at runtime by the localized `main.all_pages_completed` label and count. It no longer displays “Save all to .TXT,” a button that has been removed. The unused `main.all_pages_successful_count_total_batch` key was removed from all catalogs; official fingerprint refresh remains pending.
 - **Toggles when selecting Manga Cleaner:** switching formats now unchecks and disables subtext and SFX meaning. Visually confirm that they remain off when returning to plain TXT until the user enables them.
 - **Notes when exporting translation only:** plain TXT and DOCX no longer require Original to be included before exporting subtext/SFX meaning. Verify Original, Translation, and Both separately; Manga Cleaner must not include notes.
 - **Word dependencies:** `python-docx==1.2.0` imports as `docx` and requires `lxml` and `typing_extensions`; the project pins `lxml==6.2.1` and `typing_extensions==4.16.0`. The `No module named 'docx'` screenshot means the dependency was not installed in the `venv` that ran the app. The error dialog now displays the installation command. PyPI documents python-docx as a DOCX reader/writer and its version requires Python 3.9 or newer; lxml publishes a wheel for Windows x64/Python 3.13. Verify installation and packaging in the actual environment.
-- **EN localization:** the source catalog and fingerprints were not changed; the visible notice uses an existing localized EN/ES key. The old string remains documented as an orphaned key until the official catalog workflow is run.
+- **EN localization:** the visible notice uses an existing localized EN/ES key. The obsolete catalog IDs were removed; source and locale fingerprints must be refreshed through the official catalog workflow.
 
 ### Work in progress: script folder and separated options — December 6, 2026
 
@@ -346,15 +346,21 @@ This section records the continuation point for resuming work in the same order.
 - `MultimodalTranslationWorker.run()` clears references to user/system prompts and credentials in `finally`, on both success and errors. `APIRequestAudit.release()` clears its prompts and events after the audit closes. This is Python-managed reference release, not secure physical memory erasure.
 - `UsageManager.record_usage()` now uses `_read_cached_json()` instead of reopening and reparsing the history every time, and updates the cache signature after writing. It retains the 10,000-record limit to preserve estimates and history; usage data is not discarded.
 - The usage history displays at most 250 table rows; totals are calculated from the complete records. This behavior was retained and no extra UI copies were added.
-- `i18n` loads the active catalog and keeps the small index cached; it does not load every language catalog at startup. All catalog keys and translation IDs are retained.
+- `i18n` loads the active catalog and keeps the small index cached; it does not load every language catalog at startup. A source-reference scan removed 65 unused IDs from the English source and all nine translated catalogs; dynamically constructed Thinking-level and page-state IDs remain.
 
 ### Dead-code and organization review
 
 - No function was removed as “dead code” based solely on a lack of textual references. Qt signals/callbacks, provider extension points, and compatibility contracts may have no direct in-repository caller.
 - `ProviderScaffold` and unimplemented providers remain registered intentionally and fail closed. `Paths.ensure_directories` and `CredentialManager.update_provider_credentials` remain as compatibility contracts documented in the earlier audit.
-- Catalog keys left unused after extraction persistence was removed were retained at the user's explicit request; IDs and fingerprints were not changed.
+- A static source-reference scan removed 65 unused localization keys from the source catalog and every translated catalog. The official approval and release checks subsequently passed; IDs still used dynamically by Thinking and page-state rendering were preserved.
 - `main_window.py` and `translator.py` already group methods around batch flow, export, navigation, options, and editing. No bulk method reordering or architectural split was performed: without compilation/runtime validation, moving Qt callbacks for appearance would add risk without reducing memory or functional debt. Component extraction should be a separate refactor with GUI validation.
 - Usage/configuration JSON files are small/limited and caching avoids repeated parsing; API history is capped at five 2 MiB files and only the relevant day's set is reread for incoming events. The readable JSON contract and translation schema were not changed.
+
+### Locale cleanup and approval — December 7, 2026
+
+- Removed 65 unreferenced source-catalog keys from `locales/en.json` and every secondary locale. Keys generated dynamically for Thinking levels and page states were retained.
+- The user ran `python tools/check_locales.py --approve` and confirmed all nine catalogs. The subsequent `python tools/check_locales.py --release` reported 0 errors and 0 warnings for all catalogs, with 337 source keys.
+- `locales/index.json` now contains the refreshed source and catalog fingerprints. Structural approval is complete; human-language review remains as recorded in `TRANSLATION.md`.
 
 ### Risks and pending verification
 

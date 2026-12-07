@@ -49,28 +49,30 @@ The table uses these fields:
 - **Localization credits:** the human contributor and/or LLM that produced or substantially assisted with the translation. Do not claim a contributor or model that was not involved.
 - **Human audit:** `Yes` only after a fluent human has reviewed wording and UI context. Otherwise use `No — requires human review`.
 - **Catalog status:** `Included` means the catalog is registered and shipped; `structurally verified` means keys, placeholders, metadata, and fingerprints passed the checker. This status does not certify translation quality.
-- **Localization version:** the application/source-catalog version for which this catalog was last fully updated and approved. It is not the app version currently installed on a user's computer.
+- **Localization version:** the application/source-catalog version whose translated content this catalog reflects. Structural approval is tracked separately in **Catalog status**. It is not the app version currently installed on a user's computer.
 
 | Language | Localization credits | Human audit | Catalog status | Localization version |
 |---|---|---|---|---|
-| English (`en`) | Project source catalog | N/A — source language | Included; source catalog | 1.6.0 |
-| Spanish (`es`) | Google Gemini (LLM-assisted) | Yes — audited, corrected, and refined by the maintainer, `santiagodvergara05-debug` | Included; structurally verified | 1.6.0 |
-| Portuguese (Brazil) (`pt-BR`) | Google Gemini (LLM-assisted) | No — requires human review | Included; structurally verified | 1.6.0 |
-| French (`fr`) | Google Gemini (LLM-assisted) | No — requires human review | Included; structurally verified | 1.6.0 |
-| Chinese, Simplified (`zh-CN`) | Google Gemini (LLM-assisted) | No — requires human review | Included; structurally verified | 1.6.0 |
-| Chinese, Traditional (`zh-TW`) | Google Gemini (LLM-assisted) | No — requires human review | Included; structurally verified | 1.6.0 |
-| Korean (`ko`) | Google Gemini (LLM-assisted) | No — requires human review | Included; structurally verified | 1.6.0 |
-| Japanese (`ja`) | Google Gemini (LLM-assisted) | No — requires human review | Included; structurally verified | 1.6.0 |
-| Indonesian (`id`) | Google Gemini (LLM-assisted) | No — requires human review | Included; structurally verified | 1.6.0 |
-| Arabic (`ar`) | Google Gemini (LLM-assisted) | No — requires human review | Included; structurally verified | 1.6.0 |
+| English (`en`) | Project source catalog | N/A — source language | Included; source catalog | 1.7.0 |
+| Spanish (`es`) | Google Gemini (LLM-assisted) | Yes — audited, corrected, and refined by the maintainer, `santiagodvergara05-debug` | Included; structurally verified | 1.7.0 |
+| Portuguese (Brazil) (`pt-BR`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
+| French (`fr`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
+| Chinese, Simplified (`zh-CN`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
+| Chinese, Traditional (`zh-TW`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
+| Korean (`ko`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
+| Japanese (`ja`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
+| Indonesian (`id`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
+| Arabic (`ar`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
 
 The non-English credits above record the LLM-assisted localization workflow for these catalogs. Update credits and audit status if the actual contribution or review history differs.
 
-## Localization version: 1.6.0
+## Localization version: 1.7.0
 
-`locales/en.json` defines the keys and English source values. When a new application version adds keys, contributors should add each key to the translated catalogs. An English value may be used temporarily for a new key so the catalog stays complete; update the localization version only after the catalog has been updated and approved for the current English source.
+`locales/en.json` defines the keys and English source values. When a new application version adds keys, contributors should add each key to the translated catalogs. An English value may be used temporarily for a new key so the catalog stays complete; update the localization version after the catalog text has been updated for that source version. Structural approval is recorded separately in the catalog status and must be refreshed before release.
 
 If the English source changes while a secondary catalog's approval is stale, the application does **not** silently treat that catalog as current: verification fails and the UI falls back to English for that session with a warning. After the catalog is updated and approved, any intentionally untranslated English values display in English while the rest of the interface uses the selected language. This is why a catalog's localization version and approval must be kept current.
+
+The 1.7.0 catalog cleanup removed 65 source keys with no references in the current Python application from `en.json` and every translated catalog. This includes the removed extraction-project JSON save/load controls and obsolete export/status labels. Dynamically constructed Thinking and page-state keys were retained. All nine secondary catalogs were approved for the current English source, and `--release` reported zero errors and warnings. This structural check does not replace human review of translation quality. Active format names, provider/model labels, and language-specific cognates may correctly match the English source.
 
 ## Localization checklist
 

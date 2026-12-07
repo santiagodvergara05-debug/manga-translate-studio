@@ -127,6 +127,13 @@ This is the primary UI work for 1.7.1. Keep it visual and workflow-focused: do n
 - Treat the symbols as a reminder of configuration, not proof that the model returned the related content. Do not alter the prompt or response schema to add these indicators.
 - Consider a matching compact indicator for vertical source text if it fits the same status design.
 
+### Rewrite in-app Help in clear, user-friendly language
+
+- Review every Help topic and its translations in all supported interface languages. Replace developer-facing jargon and unnecessarily technical wording with concise explanations that an everyday user can follow; keep Help instructional rather than promotional.
+- Preserve accurate behavior, safety notes, provider limitations, UI names, keyboard shortcuts, and steps users need to complete a task. Simplify the wording without changing what a feature does or promising unsupported behavior.
+- Update the English source first, then translate the revised Help text into the other nine catalogs. Preserve stable locale keys, placeholders, HTML structure, links, and formatting.
+- Check each language in the Help window for natural phrasing and layout, including Arabic right-to-left display and longer translations. Keep the human-audit status as “requires review” until a fluent speaker has reviewed the language in context.
+
 ### UI validation checklist
 
 - [ ] Review pricing, export, and API settings at 1366×768 and a smaller/high-DPI layout; no required control is clipped or inaccessible.
@@ -136,6 +143,7 @@ This is the primary UI work for 1.7.1. Keep it visual and workflow-focused: do n
 - [ ] Active-option indicators appear only for effective settings, have localized explanations, and remain visible in the intended compact/reading layouts.
 - [ ] The pricing table displays the same data and estimated costs as before; no translation, extraction, or prompt behavior changes.
 - [ ] All new labels/tooltips are localized in the supported UI languages and fit the dialogs.
+- [ ] Help content in all ten interface languages uses clear, user-centered wording and accurately describes the current UI and behavior.
 
 ## Cross-feature release gate
 
