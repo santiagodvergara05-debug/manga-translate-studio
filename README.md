@@ -11,6 +11,8 @@
 
 ---
 
+[English](README.md) | [Español](.github/readme/README.es.md) | [Português (Brasil)](.github/readme/README.pt-BR.md) | [Français](.github/readme/README.fr.md) | [简体中文](.github/readme/README.zh-CN.md) | [한국어](.github/readme/README.ko.md) | [Bahasa Indonesia](.github/readme/README.id.md) | [العربية](.github/readme/README.ar.md)
+
 ## 📖 About
 
 Manga Translate Studio helps you translate comic pages, review the results, and prepare text scripts for use with [Manga Cleaner Studio](https://github.com/NeTRuNNeRGLiTCH/manga-cleaner). It can also transcribe page text without translating it, so you can choose the workflow that fits your project.
