@@ -176,7 +176,7 @@
   "main.view_usage_history": "Afficher l’historique et les jetons signalés par les fournisseurs.",
   "meta.language_name": "Français",
   "meta.language_name_english": "French",
-  "meta.translation_source_sha256": "082218dd4d5f0cd441f8492f15205564fab5dd90107568f1cccc30d339c4be63",
+  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "Impossible de réinitialiser l'espace de travail pendant qu'une traduction ou un traitement par lots est en cours.\n\nVeuillez attendre la fin du processus ou annuler le lot avant de réinitialiser.",
   "reset.do_you_want_to_purge_the": "Voulez-vous vider le projet actuel de la mémoire ?\n\nLes pages chargées, les sessions de traduction actives et les files d'attente seront effacées. Les fichiers sur le disque et vos identifiants API configurés resteront intacts.",

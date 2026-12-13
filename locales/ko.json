@@ -176,7 +176,7 @@
   "main.view_usage_history": "제공업체 사용 기록과 보고된 토큰 수를 확인합니다.",
   "meta.language_name": "한국어",
   "meta.language_name_english": "Korean",
-  "meta.translation_source_sha256": "082218dd4d5f0cd441f8492f15205564fab5dd90107568f1cccc30d339c4be63",
+  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "번역 또는 일괄 처리가 진행 중일 때는 작업 공간을 초기화할 수 없습니다.\n\n초기화하기 전에 처리가 완료될 때까지 기다리거나 일괄 작업을 취소하세요.",
   "reset.do_you_want_to_purge_the": "현재 프로젝트를 메모리에서 비우시겠습니까?\n\n불러온 페이지, 활성 번역 세션 및 대기열이 지워집니다. 디스크의 파일과 설정된 API 자격 증명은 그대로 유지됩니다.",

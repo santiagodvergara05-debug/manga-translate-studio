@@ -176,7 +176,7 @@
   "main.view_usage_history": "Ver o histórico de uso e os tokens informados pelos provedores.",
   "meta.language_name": "Português (Brasil)",
   "meta.language_name_english": "Portuguese (Brazil)",
-  "meta.translation_source_sha256": "082218dd4d5f0cd441f8492f15205564fab5dd90107568f1cccc30d339c4be63",
+  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "Não é possível redefinir a área de trabalho enquanto uma tradução ou processamento em lote estiver ativo.\n\nAguarde a conclusão do processo ou cancele o lote antes de redefinir.",
   "reset.do_you_want_to_purge_the": "Deseja limpar o projeto atual da memória?\n\nAs páginas carregadas, sessões de tradução ativas e filas serão removidas. Os arquivos em disco e suas credenciais de API configuradas permanecerão intactos.",

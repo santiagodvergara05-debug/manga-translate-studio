@@ -176,7 +176,7 @@
   "main.view_usage_history": "プロバイダーの使用履歴と報告されたトークン数を表示します。",
   "meta.language_name": "日本語",
   "meta.language_name_english": "Japanese",
-  "meta.translation_source_sha256": "082218dd4d5f0cd441f8492f15205564fab5dd90107568f1cccc30d339c4be63",
+  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "翻訳または一括処理の実行中はワークスペースをリセットできません。\n\n処理が完了するまで待つか、一括処理を中止してからリセットしてください。",
   "reset.do_you_want_to_purge_the": "現在のプロジェクトをメモリから消去しますか？\n\n読み込まれたページ、実行中の翻訳セッション、キューがクリアされます。ディスク上のファイルと設定済みの API 認証情報はそのまま保持されます。",

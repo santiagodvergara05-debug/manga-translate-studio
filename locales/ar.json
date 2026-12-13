@@ -176,7 +176,7 @@
   "main.view_usage_history": "عرض سجل استخدام المزوّدين وأعداد الرموز التي أبلغوا عنها.",
   "meta.language_name": "العربية",
   "meta.language_name_english": "Arabic",
-  "meta.translation_source_sha256": "082218dd4d5f0cd441f8492f15205564fab5dd90107568f1cccc30d339c4be63",
+  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "لا يمكن إعادة تعيين مساحة العمل أثناء تشغيل الترجمة أو المعالجة بالدفعات.\n\nيرجى انتظار انتهاء المعالجة أو إلغاء الدفعة قبل إعادة التعيين.",
   "reset.do_you_want_to_purge_the": "هل تريد تفريغ المشروع الحالي من الذاكرة؟\n\nسيتم مسح الصفحات المحمّلة وجلسات الترجمة النشطة وقوائم الانتظار. ستبقى الملفات على القرص وبيانات اعتماد API المضبوطة سليمة.",

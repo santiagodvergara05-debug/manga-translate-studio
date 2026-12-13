@@ -176,7 +176,7 @@
   "main.view_usage_history": "查看提供商使用记录及其报告的令牌数。",
   "meta.language_name": "简体中文",
   "meta.language_name_english": "Chinese (Simplified)",
-  "meta.translation_source_sha256": "082218dd4d5f0cd441f8492f15205564fab5dd90107568f1cccc30d339c4be63",
+  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "翻译或批量处理正在进行中，无法重置工作区。\n\n请等待处理完成或先取消批量任务后再重置。",
   "reset.do_you_want_to_purge_the": "确定要从内存中清空当前项目吗？\n\n已加载的页面、活动翻译会话和队列将被清除。磁盘上的文件以及已配置的 API 凭据将保持完好。",

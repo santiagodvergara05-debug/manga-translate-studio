@@ -176,7 +176,7 @@
   "main.view_usage_history": "查看供應商使用記錄及其回報的權杖數。",
   "meta.language_name": "繁體中文",
   "meta.language_name_english": "Chinese (Traditional)",
-  "meta.translation_source_sha256": "082218dd4d5f0cd441f8492f15205564fab5dd90107568f1cccc30d339c4be63",
+  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "翻譯或批次處理正在進行中，無法重設工作區。\n\n請等待處理完成或先取消批次任務後再重設。",
   "reset.do_you_want_to_purge_the": "確定要從記憶體中清空目前專案嗎？\n\n已載入的頁面、啟用中的翻譯工作階段和佇列將被清除。磁碟上的檔案以及已設定的 API 憑證將保持完好。",

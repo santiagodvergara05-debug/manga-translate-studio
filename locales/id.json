@@ -176,7 +176,7 @@
   "main.view_usage_history": "Lihat riwayat dan token yang dilaporkan penyedia.",
   "meta.language_name": "Bahasa Indonesia",
   "meta.language_name_english": "Indonesian",
-  "meta.translation_source_sha256": "082218dd4d5f0cd441f8492f15205564fab5dd90107568f1cccc30d339c4be63",
+  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "Tidak dapat mereset ruang kerja saat terjemahan atau pemrosesan batch sedang berjalan.\n\nTunggu hingga proses selesai atau batalkan batch sebelum mereset.",
   "reset.do_you_want_to_purge_the": "Apakah Anda ingin membersihkan proyek saat ini dari memori?\n\nHalaman yang dimuat, sesi terjemahan aktif, dan antrean akan dihapus. File di disk serta kredensial API yang telah dikonfigurasi tetap aman.",
