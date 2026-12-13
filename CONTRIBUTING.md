@@ -1,10 +1,10 @@
 # Contributing to Manga Translate Studio
 
-Thank you for contributing. This guide covers code, manga translation languages, AI providers, and community price references. For **application interface translations**, follow [TRANSLATION.md](TRANSLATION.md), which is the source of truth for catalog workflow, credits, human audits, and localization policy.
+Thank you for contributing. This file contains contribution instructions, project rules, and verification checklists. Provider-specific implementation examples and code-path notes belong in [Notes Provider codes.md](Notes%20Provider%20codes.md). For application interface translations, follow [TRANSLATION.md](TRANSLATION.md), the source of truth for catalog workflow, credits, human audits, and localization policy.
 
 ## Development setup
 
-The application is currently developed and packaged for 64-bit Windows with Python 3.13. Git is required to work with the source repository.
+The application is developed and packaged for 64-bit Windows with Python 3.13. Git is required.
 
 ```powershell
 git clone https://github.com/santiagodvergara05-debug/manga-translate-studio.git
@@ -15,219 +15,134 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-Run the locale release checker, syntax checks, and relevant manual UI/provider checks for the areas you change. The pull-request checklist below contains the syntax-check command and expected reporting. Do not describe checks as passed unless they were actually run.
+Run the locale release checker, syntax checks, and relevant manual UI/provider checks for the areas you change. Do not report checks as passed unless they were actually run.
 
 ## Build a Windows distribution
 
-Install PyInstaller in the active virtual environment and run the repository build script:
+Install PyInstaller in the active virtual environment and run the maintained build script:
 
 ```powershell
 python -m pip install PyInstaller
 python build_exe.py
 ```
 
-`build_exe.py` runs the locale release checker, packages the executable and runtime resources, and verifies required output files. Distribute the complete `dist/MangaTranslate/` directory, not only `MangaTranslate.exe`; its `MangaTranslate_Data/` directory contains required bundled dependencies and resources. Persistent `cache/`, `logs/`, `translations/`, and `processed/` directories are placed alongside the executable. The build script is the maintained packaging entry point; a PyInstaller `.spec` file is not tracked by the repository.
-
-## Project directory map
-
-This tree describes source-controlled project files and the active working documentation. It omits virtual environments, build outputs, and user runtime data. Runtime directories are documented separately below.
-
-```text
-Manga Translate Studio/
-├── .github/
-│   └── Ui.png                         # Repository UI screenshot
-├── .gitignore                         # Excludes local settings, logs, and build output
-├── assets/                            # App icons and page-status SVG icons
-│   ├── icon.ico, icon.png, icon.svg
-│   └── icon_*.svg                     # Page-state icons
-├── locales/                           # Ten UI catalogs and their manifest
-│   ├── ar.json, en.json, es.json, fr.json, id.json
-│   ├── ja.json, ko.json, pt-BR.json, zh-CN.json, zh-TW.json
-│   └── index.json                     # Catalog list and verification fingerprints
-├── Pricing_Models_Providers/          # Optional community price references
-│   ├── PRICING_TABLES.md              # Pricing JSON schema and contribution rules
-│   ├── google_models.json
-│   └── ollama_models.json
-├── src/
-│   ├── backend/
-│   │   ├── exporting/                 # Read-only export document and TXT/DOCX renderers
-│   │   │   ├── __init__.py
-│   │   │   ├── document.py
-│   │   │   ├── plain_text.py
-│   │   │   └── word.py
-│   │   ├── providers/                 # Provider contract, active providers, inactive scaffolds
-│   │   │   ├── anthropic_provider.py
-│   │   │   ├── base_provider.py
-│   │   │   ├── deepseek_provider.py
-│   │   │   ├── gemini_provider.py
-│   │   │   ├── ollama_provider.py
-│   │   │   ├── openai_provider.py
-│   │   │   ├── openrouter_provider.py
-│   │   │   └── xai_provider.py
-│   │   ├── ai_client.py               # Provider dispatch, workers, and request pacing
-│   │   ├── credential_manager.py      # Credentials and saved provider profiles
-│   │   ├── languages.py               # Translation language and SFX rules
-│   │   ├── prompt_manager.py          # Prompt and extraction options
-│   │   ├── request_logger.py          # Optional API request/response history
-│   │   ├── translation_script.py      # Manga Cleaner TXT script handling
-│   │   ├── translator.py              # Translation/extraction workflow and editor
-│   │   └── usage_manager.py           # Usage history, prices, and Gemini RPD
-│   ├── frontend/                      # Main window, dialogs, canvas, and widgets
-│   │   ├── api_settings.py
-│   │   ├── canvas.py
-│   │   ├── export_dialog.py
-│   │   ├── help_system.py
-│   │   ├── main_window.py
-│   │   ├── project_reset.py
-│   │   ├── styles.qss
-│   │   ├── usage_pricing.py
-│   │   └── widgets.py
-│   └── utils/                         # Config, paths, logging, and UI localization
-│       ├── config.py
-│       ├── i18n.py
-│       ├── logger.py
-│       └── paths.py
-├── tools/
-│   ├── check_locales.py               # Catalog validation and release gate
-│   ├── extract_strings.py             # UI string extraction/review report
-│   └── migrate_to_tr.py               # Localization migration helper
-├── CONTRIBUTING.md                    # Development and contribution guide
-├── LICENSE                            # Apache License 2.0
-├── README.md                          # User-facing project overview
-├── ROADMAP_NEXT_VERSION_1.7.1.md      # Active plan for the next minor release
-├── TECHNICAL_AUDIT_1.7.0.md           # 1.7.0 implementation and validation audit
-├── TECHNICAL_AUDIT_1.7.1.md           # 1.7.1 planning research
-├── TRANSLATION.md                     # UI catalog workflow and review policy
-├── build_exe.py                       # Windows PyInstaller build and checks
-├── generate_icons.py                  # Application icon generation utility
-├── main.py                            # Application entry point
-└── requirements.txt                   # Pinned Python dependencies
-```
-
-The former `ROADMAP_NEXT_MAJOR_VERSION.md` was replaced by `ROADMAP_NEXT_VERSION_1.7.1.md`; the old name is intentionally not listed. The technical `CHANGELOG_1.6.0.md` was removed after the public 1.6.0 release notes were updated on GitHub.
-
-### Runtime and generated files
-
-`Paths` creates these writable directories next to the source checkout or packaged executable. They are excluded from Git and their contents depend on the user's settings and activity:
-
-- `cache/` — local credentials/profiles, prompt settings, prices, UI settings, usage history, and user rules.
-- `logs/` — operational logs and optional API request history.
-- `translations/` — exported translation scripts and documents.
-- `processed/` — application output/staging data.
-- `build/` and `dist/` — temporary and final PyInstaller outputs.
-
-Do not add these runtime files, personal configuration, or build outputs to a source commit.
+Distribute the complete `dist/MangaTranslate/` directory, not only `MangaTranslate.exe`; `MangaTranslate_Data/` contains required dependencies and resources. Keep persistent user data outside the bundled runtime directory. Do not commit build outputs or runtime data.
 
 ## Code of conduct
 
 Be respectful and constructive. Discuss code and technical choices without attacking people. Harassment, personal attacks, and sharing private information without permission are not acceptable. Maintainers may take action when behavior harms the community.
 
-## Project-wide requirements
+## Project-wide rules
 
-- **Licensing:** The project is distributed under Apache License 2.0. By submitting a contribution, you confirm you have the right to contribute it under the repository's license. Do not submit proprietary code or material whose license is incompatible with the project.
-- **Architecture:** Keep UI, provider requests, prompt construction, persistence, and usage handling in their established layers. Follow the existing manager/provider interfaces instead of adding parallel request paths.
-- **Provider results:** Normalize provider outcomes through `TranslationResult` and `ProviderStatus`. Keep temporary overload/rate limits distinct from daily quota exhaustion and permanent errors.
-- **Source language:** Write code comments, docstrings, identifiers, logs, and developer-facing errors in technical English. User-visible UI text must use the localization system.
-- **Privacy:** Never commit API keys, tokens, personal account identifiers, user rules, local usage history, or private price settings. Runtime state belongs in the git-ignored `cache/` directory.
-- **AI assistance:** AI tools and coding agents are allowed. The contributor must understand and fully review every submitted change, check its license and behavior, and remain responsible for it. Never provide an agent with credentials or private user data.
+- **Licensing:** The project is distributed under Apache License 2.0. Submit only material you have the right to contribute under the repository's license. Do not submit proprietary code or incompatible material.
+- **Architecture:** Keep UI, provider requests, prompt construction, persistence, and usage handling in their established layers. Use existing manager/provider interfaces instead of adding parallel request paths.
+- **Provider results:** Normalize outcomes through `TranslationResult` and `ProviderStatus`. Keep temporary overload/rate limits distinct from daily quota exhaustion and permanent errors.
+- **Source language:** Write comments, docstrings, identifiers, logs, and developer-facing errors in technical English. All user-visible UI text must use the localization system.
+- **Privacy:** Never commit API keys, tokens, personal account identifiers, user rules, logs, or local usage history. Runtime state belongs in the git-ignored `cache/` and `logs/` directories.
+- **AI assistance:** AI tools and coding agents are allowed. Contributors must understand and review every submitted change, check its license and behavior, and remain responsible for it. Never give an agent credentials or private user data.
 
 ## Add a manga translation language
 
-This section is for languages recognized from manga pages or used as translation output. It does not add an application UI language; see [TRANSLATION.md](TRANSLATION.md) for that separate workflow.
+This section is for languages recognized from manga pages or used as translation output. It does not add an application UI language; follow [TRANSLATION.md](TRANSLATION.md) for UI catalogs.
 
 Language lists and target-language SFX rules are in `src/backend/languages.py`.
 
-1. Add the language to `SUPPORTED_SOURCE_LANGUAGES` if the model may read it from an image, to `SUPPORTED_TARGET_LANGUAGES` if it may be selected as output, or to both. Use a stable language code, English name, and native name. Follow the existing code convention; translation language codes are distinct from UI catalog filenames (for example, target Portuguese uses `pt-br`, while the UI catalog is `pt-BR.json`).
-2. If the source script needs CJK/vertical-layout handling, update `ASIAN_LANG_CODES` with its source-language code. Do not add a language there solely because it is geographically in Asia.
-3. Add target-specific comic SFX examples or conventions to `get_sfx_rule_for_target()` when they materially improve the prompt. Keep examples natural for the target language and avoid changing unrelated language rules.
-4. Review source/target continuity, punctuation, and prompt behavior with representative examples. Describe what was checked in the PR.
+1. Add a stable code, English name, and native name to `SUPPORTED_SOURCE_LANGUAGES`, `SUPPORTED_TARGET_LANGUAGES`, or both. Follow the existing code convention; translation language codes differ from UI catalog filenames (for example, `pt-br` versus `pt-BR.json`).
+2. Update `ASIAN_LANG_CODES` only when source-script handling requires CJK/vertical-layout behavior. Do not add a language solely because it is geographically in Asia.
+3. Add target-specific comic SFX examples to `get_sfx_rule_for_target()` only when they materially improve the prompt.
+4. Review source/target continuity, punctuation, and prompt behavior with representative examples. Report what you checked in the PR.
 
-## API request history and privacy
+## API request history and privacy rules
 
-The optional inference request history is implemented in `src/backend/request_logger.py`. It is disabled by default and writes readable, indented daily JSON event arrays under `logs/`. Each event has a visible label. Prompt and provider-response capture is a separate opt-in because this content may include page text and user rules. Multiline prompt/response strings are represented as arrays of lines so the JSON remains valid and readable.
+The optional inference request history is implemented in `src/backend/request_logger.py`. It is disabled by default and writes readable daily JSON event arrays under `logs/`. Request and response text may include page text and user rules.
 
-- Route supported providers' inference POST attempts through `post_json_with_audit()` and pass the optional `request_audit` argument through the provider interface. This records actual attempts, including retries; do not instrument connection checks or model discovery as inference requests.
-- Keep metadata allowlisted. Never record API keys, authorization headers, endpoint URLs, or image bytes/base64. Store system/page prompt text and full provider response bodies (including error responses) only when the separate content option is explicitly enabled.
-- Logging failures must not interrupt or change a translation request. Report only safe diagnostic details, such as an exception type, through the normal application logger.
-- Keep runtime logs and local request history out of commits. If changing the fields, settings, file location, or retention behavior, update the UI privacy notice, localization catalogs, patch notes, and technical audit together.
+- Route supported inference POST attempts through `post_json_with_audit()` and pass `request_audit` through the provider interface. Record actual attempts, including retries; do not log model discovery or connection checks as inference requests.
+- Keep recorded metadata allowlisted. Never record API keys, authorization headers, endpoint URLs, or image bytes/base64.
+- Include prompt and response bodies only when the user enables the single full-history option. A logging failure must not interrupt or change a translation request.
+- Keep runtime logs out of commits. If changing fields, settings, storage, or retention, update the privacy notice, localization catalogs, patch notes, and technical documentation.
+
+## Usage history rules
+
+Provider usage metrics are stored separately from optional request/response logging. `src/backend/usage_manager.py` writes `cache/usage_history.json`; `src/frontend/usage_history.py` displays it.
+
+- Retain no more than the newest 5,000 records. Store timestamp, provider, saved profile ID, model, request-attempt count, and reported input/output tokens. Include thinking/cache token fields only when reported by the provider.
+- Do not calculate, store, or display monetary costs. Do not add price tables, pricing metadata, price import/export, or estimated-cost fields.
+- Keep Gemini RPD counters in `cache/gemini_rpd.json`. When migrating from the legacy `cache/pricing_tables.json`, preserve `rpd_tracking` before removing that file; discard price rows.
+- Preserve existing usage rows up to the cap while removing legacy cost fields. Keep clearing the usage history separate from clearing Gemini RPD counters.
 
 ## Add an AI provider
 
-Gemini and Ollama are the implemented providers. OpenAI, xAI, Anthropic, OpenRouter, and DeepSeek are currently unavailable scaffolds: they must remain fail-closed until a complete integration is implemented and verified. Do not treat a visible settings entry as a working provider.
+Gemini, Ollama, and OpenRouter have implementations. OpenAI, xAI, Anthropic, and DeepSeek remain unavailable scaffolds; keep them fail-closed until implemented and verified. A settings entry alone does not mean a provider works.
 
-1. Implement a provider in `src/backend/providers/<provider_name>_provider.py` as a subclass of `BaseAIProvider` in `base_provider.py`.
-2. Implement `test_and_fetch_models()` for the provider's actual connection/model behavior and `execute_translation()` for its vision request. Match their existing signatures and return a normalized `TranslationResult`; do not return simulated success or placeholder usage data.
-3. Declare the provider UI attributes used by API Settings, such as `display_name`, `requires_endpoint`, `has_lan_mode`, `is_primary_secret`, placeholders, endpoint, and default models. Inspect Gemini and Ollama for the relevant patterns; omit capabilities the provider does not support.
-4. Map outcomes accurately: successful extraction, empty page, moderation block, temporary overload, quota exhaustion, and unrecoverable error. Use `DailyQuotaExceeded` only for a confirmed daily quota limit; map retryable overload/rate-limit conditions to the appropriate busy result.
-5. Report token, cache, request, and thinking usage only when the provider actually returns those values. Do not infer cached tokens or silently turn missing usage into confirmed measurements.
-6. Register the provider in `PROVIDERS` in `src/backend/ai_client.py` and add the provider's default credential shape to `CredentialManager.default_config` when needed. Preserve saved connection-profile behavior and make sure unavailable integrations cannot be saved or called as active providers.
-7. Keep network work in the existing worker/request path. Use bounded timeouts and provider-appropriate retry behavior; preserve the system/user prompt separation and shared per-provider pacing. Do not add provider-specific requests directly to UI widgets.
-8. Test connection discovery, local/cloud modes if supported, a real vision response, empty output, transient failures, quota errors, usage parsing, and credential/profile save-and-reload behavior. Document setup requirements and any provider-specific limitations in the PR.
+1. Read the provider contract in `src/backend/providers/base_provider.py` and the implementation references in [Notes Provider codes.md](Notes%20Provider%20codes.md). Treat the notes as examples of existing code, not as a substitute for current provider API documentation.
+2. Implement `src/backend/providers/<provider_name>_provider.py` as a `BaseAIProvider` subclass with real `test_and_fetch_models()` and `execute_translation()` behavior. Match the current signatures and return a normalized `TranslationResult`; never return simulated success or fabricated usage.
+3. Declare only the settings metadata the API needs, such as `display_name`, `requires_endpoint`, `has_lan_mode`, `is_primary_secret`, placeholders, default endpoint, and default models.
+4. Derive model-specific controls from documented API behavior or discovered model capabilities. Do not guess based on model names or copy another provider's parameter semantics. Keep network discovery bounded and off the GUI thread; preserve the UI behavior when metadata is absent.
+5. Save settings through the existing credential/profile manager. Keep provider/model-specific selections scoped to the correct profile and model; do not overwrite another profile's credentials or endpoint.
+6. Map success, empty pages, moderation blocks, temporary overload, confirmed quota exhaustion, and permanent errors accurately. Raise `DailyQuotaExceeded` only for a confirmed quota limit.
+7. Report token, cache, request, and thinking usage only when the provider returns those values. Do not infer cached tokens or turn missing usage into confirmed measurements.
+8. Register the provider in `PROVIDERS` in `src/backend/ai_client.py`. Keep requests in the existing worker/request path, use bounded timeouts and provider-appropriate retries, and preserve shared pacing and system/user prompt separation.
+9. Verify model discovery, local/cloud modes if supported, real vision responses, empty output, transient failures, quota handling, usage parsing, and profile save/reload. Document setup and limitations in the PR.
 
-Do not copy a provider example that returns a fixed successful connection or invented token counts. The scaffold files are intentionally unavailable examples, not complete implementations.
+## Provider-returned thinking summaries
 
-## Update community price references
+The **See reasoning** button displays only textual summaries explicitly returned by a provider. It does not expose or reconstruct hidden chain-of-thought; thinking-token counts alone are not displayable text. The shared contract is `TranslationResult.thinking_summary` in `src/backend/providers/base_provider.py`.
 
-Reference price files are in `Pricing_Models_Providers/` and are imported by users; they are separate from the private runtime table in `cache/pricing_tables.json`.
+1. Check current API documentation for the selected model and confirm that it supports returning a text summary. Do not infer support from thinking tokens or a reasoning mode.
+2. Request a summary only through documented parameters and for compatible models. Do not send speculative fields.
+3. Extract only designated response text, normalize it to a plain string, and assign it to `TranslationResult.thinking_summary`. Exclude it from translation JSON parsing. If no text is returned, use an empty string; do not fail the translation.
+4. Preserve the field for successful and empty-page results when a summary exists. Do not expose signatures, opaque metadata, or private reasoning fields.
+5. Keep summaries in `TranslatorPanel.page_thinking_data` in RAM, keyed by page path. Clear them when the project is changed or reset. Do not add summaries to exports, usage history, or persistent page state.
+6. If optional API request history is enabled, follow its existing privacy rules. Do not create another persistence path. Update localized help and patch notes when provider support or privacy behavior changes.
 
-- Follow the schema and import behavior documented in [`Pricing_Models_Providers/PRICING_TABLES.md`](Pricing_Models_Providers/PRICING_TABLES.md).
-- Use numeric USD-per-million-token rates or `null` when a rate is not published or does not apply. Do not put currency symbols in numeric fields.
-- Verify changed rates against the provider's official pricing source. Include the source URL, date checked, affected models/plans, effective date, and any limitations in the PR.
-- Do not add account information, API credentials, usage records, or personal settings.
+## Pull request verification checklist
 
-## Pull request checklist
-
-Complete the checks that apply to your changes and report any that could not be run. Do not claim a check passed unless it was actually performed.
+Complete checks that apply and report anything that could not be run. Do not claim a check passed unless it was performed.
 
 ### Every pull request
 
-- [ ] The diff is focused, understood, and follows the project structure; no unrelated or dead code was added.
-- [ ] No secrets, private user data, cache files, logs, temporary images, or build artifacts are included.
-- [ ] New and changed source comments/docstrings follow the technical-English convention.
-- [ ] User-visible strings use `tr()` or `tr_label()` and have non-empty English source entries. For localization changes, follow [TRANSLATION.md](TRANSLATION.md) and report structural validation and human review separately.
-- [ ] Run relevant syntax checks. For a source-level review, the full command is:
+- [ ] Keep the diff focused and understood; remove unintended/dead code.
+- [ ] Include no secrets, private user data, cache files, logs, temporary images, or build artifacts.
+- [ ] Follow the technical-English convention for source comments/docstrings.
+- [ ] Localize all user-visible strings with `tr()` or `tr_label()` and add non-empty English source entries. Follow [TRANSLATION.md](TRANSLATION.md); report structural validation and human review separately.
+- [ ] Run relevant syntax checks. The full source-level command is:
 
   ```powershell
   python -m compileall -q main.py src tools build_exe.py generate_icons.py
   ```
 
-- [ ] Launch with `python main.py` and perform relevant manual checks when the change affects runtime behavior. State the checks performed and remaining limitations in the PR.
+- [ ] Launch with `python main.py` and perform relevant manual checks when runtime behavior changes.
 
-### AI-assisted code contributions
+### AI-assisted contributions
 
-- [ ] Identify the areas where an AI agent or other AI tool assisted, where relevant, and personally review the full diff.
-- [ ] Trace affected imports, call paths, signals, data flow, persistence, and error handling. Confirm the code is connected and no unintended/dead implementation remains.
-- [ ] Confirm the code is understood, compatible with the project's license, and does not reproduce unauthorized proprietary material.
-- [ ] Do not give AI tools credentials, API keys, private logs, user rules, or other sensitive data.
-- [ ] Report accurately which checks were run and which remain unverified. AI output is not a substitute for testing or contributor responsibility.
+- [ ] Identify where an AI tool assisted, where relevant, and personally review the full diff.
+- [ ] Trace affected imports, call paths, signals, data flow, persistence, and error handling. Confirm the implementation is connected and no unintended implementation remains.
+- [ ] Confirm the code is understood, license-compatible, and does not reproduce unauthorized proprietary material.
+- [ ] Do not provide AI tools credentials, API keys, private logs, user rules, or other sensitive data.
+- [ ] Report accurately which checks ran and which remain unverified. AI output does not replace testing or contributor responsibility.
 
 ### Manga translation language changes
 
-- [ ] Register the language in the correct source and/or target list with a consistent code and native label.
-- [ ] Update `ASIAN_LANG_CODES` only when the source-script handling requires it.
+- [ ] Register the language in the correct source/target list with a consistent code and native label.
+- [ ] Update `ASIAN_LANG_CODES` only when required by source-script handling.
 - [ ] Review relevant SFX conventions, continuity, punctuation, and target-language behavior.
 
 ### UI localization changes
 
-- [ ] Follow the catalog creation, LLM-assisted workflow, key verification, human audit, credits, and integrity policy in [TRANSLATION.md](TRANSLATION.md). Do not duplicate its detailed procedure here.
+- [ ] Follow catalog creation, translation, key verification, human audit, credits, and integrity rules in [TRANSLATION.md](TRANSLATION.md). Do not duplicate its detailed workflow here.
 
 ### Provider changes
 
-- [ ] Confirm the provider implements `BaseAIProvider` and is registered in `AIClientManager.PROVIDERS` with correct settings metadata and credential/profile handling.
-- [ ] Confirm only real provider results and usage metadata are reported; classify busy, safety, daily quota, and permanent errors correctly.
-- [ ] Confirm unavailable guards are removed only after the integration works and has been tested.
-
-### Price-reference changes
-
-- [ ] JSON parses and follows the `prices` schema in [`PRICING_TABLES.md`](Pricing_Models_Providers/PRICING_TABLES.md).
-- [ ] Changed rates include authoritative sources and verification dates.
-- [ ] No local usage or account data is included.
+- [ ] Confirm the provider implements `BaseAIProvider`, is registered in `AIClientManager.PROVIDERS`, and handles settings/profile persistence correctly.
+- [ ] Confirm provider-reported results and metrics are used as-is and busy, safety, daily quota, and permanent errors are classified correctly.
+- [ ] Remove unavailable guards only after the integration is implemented and tested.
+- [ ] For summary support, populate `TranslationResult.thinking_summary` only from explicit provider text; keep it out of translation JSON and persistent page data. Handle absent summaries without failing translation and verify the viewer appears only for pages with text.
 
 ### UI, worker, prompt, canvas, or script changes
 
-- [ ] Keep network requests and long-running work off the Qt GUI thread. Review signal/slot ownership and shutdown behavior for affected workers.
+- [ ] Keep network requests and long-running work off the Qt GUI thread. Review worker signals, ownership, and shutdown.
 - [ ] Preserve the Manga Cleaner script contract: `<translation>...</translation>` and `Image X [filename]` records. Preserve Unicode NFC normalization where script matching/writing uses `_nfc()`.
-- [ ] Resolve runtime files through `Paths` helpers; check that packaged resources stay in `MangaTranslate_Data` and persistent user data stays outside it.
-- [ ] For image/canvas changes, check long vertical pages, scrolling, zoom, pan, and page-switch behavior as applicable.
-- [ ] For reset or page lifecycle changes, check that session state and image references are cleared as intended without deleting persistent user settings or on-disk projects.
-- [ ] If changing `DEFAULT_CORE_RULES`, preserve the silent-page output shape (`{"bubbles": []}`) and the documented JSON contract.
+- [ ] Resolve runtime files through `Paths`; keep packaged resources in `MangaTranslate_Data` and persistent user data outside it.
+- [ ] For image/canvas changes, check long vertical pages, scrolling, zoom, pan, and page switching as applicable.
+- [ ] For reset/page lifecycle changes, verify session state and image references are cleared without deleting persistent settings or on-disk projects.
+- [ ] If changing `DEFAULT_CORE_RULES`, preserve the silent-page response shape (`{"bubbles": []}`) and documented JSON contract.

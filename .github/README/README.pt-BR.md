@@ -38,12 +38,14 @@ O aplicativo empacotado está disponível atualmente para **Windows**. Os pacote
 - **Trabalhe em lote:** Traduza páginas sequencialmente e revise as páginas concluídas enquanto o restante do lote continua sendo processado.
 - **Escolha sua configuração de leitura:** Selecione o tipo de quadrinho, os idiomas de origem e destino e configurações opcionais de leitura de texto.
 - **Personalize as diretrizes de tradução:** Adicione regras de estilo e terminologia, e escolha quais tipos de texto e notas a IA deve processar.
-- **Use perfis de provedores salvos:** Mantenha separadamente contas de provedores, credenciais, modelos e configurações compatíveis.
-- **Acompanhe o uso e os preços:** Veja o consumo de tokens disponível e as estimativas de custos locais com base em tarifas configuráveis por provedor.
+- **Escolha como a IA raciocina:** Ative ou desative o raciocínio adicional quando estiver disponível. O modelo escolhido decide quanto usar; alguns modelos exigem esse recurso.
+- **Consulte resumos da IA:** Veja um resumo do raciocínio quando o modelo escolhido fornecer um.
+- **Use perfis de provedores salvos:** Mantenha separadas suas contas de provedores e suas escolhas de modelos.
+- **Consulte o histórico de uso:** Veja datas, provedores, perfis, tentativas de solicitação e tokens quando o provedor informar esses dados.
 - **Exporte seu trabalho:** Crie roteiros para o Manga Cleaner, arquivos de texto simples ou documentos do Word.
 - **Use a tela com conforto:** Role páginas longas, dê zoom com Ctrl ou Alt + roda do mouse, mova a visualização segurando Espaço e redefina o zoom com o clique do meio.
 
-Os provedores de IA atualmente compatíveis são Google Gemini e Ollama. A disponibilidade dos provedores e os recursos dos modelos dependem da configuração de cada provedor.
+Conecte-se ao **Google Gemini**, **Ollama** (local ou na nuvem) ou **OpenRouter**. Os modelos e recursos disponíveis dependem da sua conta e do modelo escolhido.
 
 ---
 
@@ -56,10 +58,6 @@ O Manga Translate Studio é um projeto irmão do [Manga Cleaner Studio](https://
 - **[santiagodvergara05-debug](https://github.com/santiagodvergara05-debug):** Colaborador principal do Manga Cleaner Studio e arquiteto líder do Manga Translate Studio.
 
 ---
-
-## 🧑‍💻 Desenvolvedores e colaboradores
-
-A configuração do código-fonte, o mapa de diretórios do projeto, as instruções de empacotamento, o guia de contribuição de provedores e as verificações de pull requests estão em [CONTRIBUTING.md](../../CONTRIBUTING.md). Para contribuições de idiomas da interface, consulte [TRANSLATION.md](../../TRANSLATION.md).
 
 ## 📜 Licença
 

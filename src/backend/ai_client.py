@@ -67,11 +67,11 @@ class RequestPacer:
 PROVIDERS: dict[str, BaseAIProvider] = {
     "gemini": GeminiProvider(),
     "ollama": OllamaProvider(),
+    "openrouter": OpenRouterProvider(),
     # These scaffolds intentionally fail closed until maintainers implement APIs.
     "openai": OpenAIProvider(),
     "xai": XAIProvider(),
     "anthropic": AnthropicProvider(),
-    "openrouter": OpenRouterProvider(),
     "deepseek": DeepSeekProvider(),
 }
 
@@ -168,6 +168,8 @@ class AIClientManager:
         endpoint_url: str,
         token: str,
         thinking_level: str = "minimal",
+        ollama_thinking=None,
+        openrouter_reasoning=None,
         system_prompt: str = "",
         connection_profile_id: str = "",
         request_pacing: str = "low",
@@ -196,6 +198,8 @@ class AIClientManager:
                 audit_thinking_level = (
                     requested_level if requested_level in supported_levels else supported_levels[0]
                 )
+        elif provider.lower() == "openrouter" and openrouter_reasoning:
+            audit_thinking_level = str(openrouter_reasoning).strip().lower()
 
         request_audit = APIRequestAudit.create_if_enabled(
             provider=provider,
@@ -219,6 +223,8 @@ class AIClientManager:
                 endpoint_url=endpoint_url,
                 token=token,
                 thinking_level=thinking_level,
+                **({"ollama_thinking": ollama_thinking} if provider.lower() == "ollama" else {}),
+                **({"openrouter_reasoning": openrouter_reasoning} if provider.lower() == "openrouter" else {}),
                 system_prompt=system_prompt,
                 response_mode=response_mode,
                 request_audit=request_audit,
@@ -244,12 +250,10 @@ class AIClientManager:
             if request_audit is not None:
                 request_audit.release()
 
-        cost = UsageManager().record_usage(
+        UsageManager().record_usage(
             provider, model, result.usage,
             connection_profile_id=connection_profile_id,
         )
-        if cost is not None:
-            result.usage["cost_usd"] = cost
 
         _debug_log_response(provider, result)
         return result
@@ -286,6 +290,8 @@ class MultimodalTranslationWorker(QThread):
         ollama_url: str = "",
         ollama_token: str = "",
         thinking_level: str = "minimal",
+        ollama_thinking=None,
+        openrouter_reasoning=None,
         system_prompt: str = "",
         connection_profile_id: str = "",
         request_pacing: str = "low",
@@ -300,6 +306,8 @@ class MultimodalTranslationWorker(QThread):
         self.ollama_url = ollama_url
         self.ollama_token = ollama_token
         self.thinking_level = thinking_level
+        self.ollama_thinking = ollama_thinking
+        self.openrouter_reasoning = openrouter_reasoning
         self.system_prompt = system_prompt
         self.connection_profile_id = connection_profile_id
         self.request_pacing = request_pacing
@@ -316,6 +324,8 @@ class MultimodalTranslationWorker(QThread):
                 endpoint_url=self.ollama_url,
                 token=self.ollama_token,
                 thinking_level=self.thinking_level,
+                ollama_thinking=self.ollama_thinking,
+                openrouter_reasoning=self.openrouter_reasoning,
                 system_prompt=self.system_prompt,
                 connection_profile_id=self.connection_profile_id,
                 request_pacing=self.request_pacing,

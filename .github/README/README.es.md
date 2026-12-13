@@ -9,8 +9,6 @@
 [![Linux](https://img.shields.io/badge/Linux-Próximamente-lightgrey)](#disponibilidad-de-plataformas)
 [![Proyecto hermano](https://img.shields.io/badge/Proyecto_hermano-Manga_Cleaner_Studio-ff007f)](https://github.com/NeTRuNNeRGLiTCH/manga-cleaner)
 
-[English](README.md) | [Español](.github/readme/README.es.md) | [Português (Brasil)](.github/readme/README.pt-BR.md) | [简体中文](.github/readme/README.zh-CN.md) | [한국어](.github/readme/README.ko.md) | [Bahasa Indonesia](.github/readme/README.id.md)
-
 ---
 
 ## 📖 Acerca de
@@ -40,12 +38,14 @@ La aplicación empaquetada está disponible actualmente para **Windows**. Los pa
 - **Trabaja por lotes:** Traduce páginas de forma secuencial y revisa las páginas terminadas mientras el resto del lote continúa procesándose.
 - **Elige tu configuración de lectura:** Selecciona el tipo de cómic, los idiomas de origen y destino, y ajustes opcionales de lectura de texto.
 - **Personaliza las pautas de traducción:** Añade reglas de estilo y terminología, y elige qué tipos de texto y notas debe procesar la IA.
-- **Usa perfiles de proveedores guardados:** Mantén por separado cuentas de proveedores, credenciales, modelos y configuraciones compatibles.
-- **Revisa el uso y los precios:** Consulta el consumo de tokens disponible y las estimaciones de costos locales según las tarifas configurables de cada proveedor.
+- **Elige cómo piensa la IA:** Activa o desactiva el razonamiento adicional cuando esté disponible. El modelo elegido decide cuánto usar; algunos modelos lo requieren.
+- **Consulta resúmenes de la IA:** Puedes ver un resumen del razonamiento cuando el modelo seleccionado lo proporciona.
+- **Usa perfiles de proveedores guardados:** Mantén separadas tus cuentas de proveedores y tus modelos elegidos.
+- **Revisa el historial de uso:** Consulta fechas, proveedores, perfiles, intentos de solicitud y tokens cuando el proveedor informe esos datos.
 - **Exporta tu trabajo:** Genera guiones para Manga Cleaner, archivos de texto plano o documentos de Word.
 - **Usa el lienzo con comodidad:** Desplázate por páginas largas, haz zoom con Ctrl o Alt + rueda del ratón, muévete manteniendo presionada la barra espaciadora y restablece el zoom con clic central.
 
-Los proveedores de IA compatibles actualmente son Google Gemini y Ollama. La disponibilidad de los proveedores y las capacidades de los modelos dependen de la configuración de cada proveedor.
+Conéctate con **Google Gemini**, **Ollama** (local o en la nube) o **OpenRouter**. Los modelos y las funciones disponibles dependen de tu cuenta y del modelo que elijas.
 
 ---
 
@@ -58,10 +58,6 @@ Manga Translate Studio es un proyecto hermano de [Manga Cleaner Studio](https://
 - **[santiagodvergara05-debug](https://github.com/santiagodvergara05-debug):** Colaborador principal en Manga Cleaner Studio y arquitecto líder de Manga Translate Studio.
 
 ---
-
-## 🧑‍💻 Desarrolladores y colaboradores
-
-La configuración del código fuente, el mapa de directorios del proyecto, las instrucciones de empaquetado, la guía para contribuir con proveedores y las verificaciones de pull requests se encuentran en [CONTRIBUTING.md](../../CONTRIBUTING.md). Para contribuciones de idiomas de la interfaz, consulta [TRANSLATION.md](../../TRANSLATION.md).
 
 ## 📜 Licencia
 

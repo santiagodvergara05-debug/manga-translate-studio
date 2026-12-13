@@ -39,7 +39,7 @@ from src.backend.ai_client import AIClientManager, MultimodalTranslationWorker, 
 from src.backend.providers.base_provider import ProviderStatus, TranslationResult
 from src.frontend.project_reset import ProjectResetController
 from src.backend.usage_manager import UsageManager
-from src.frontend.usage_pricing import UsagePricingDialog
+from src.frontend.usage_history import UsageHistoryDialog
 from src.utils.i18n import tr
 
 # /////////////////////////////////#
@@ -156,9 +156,8 @@ class MainWindow(QMainWindow):
         self.lbl_usage_summary.setTextFormat(Qt.RichText)
         self.lbl_usage_summary.setStyleSheet("font-size: 10px; font-weight: bold;")
         self.lbl_usage_summary.setMinimumWidth(250)
-        self.lbl_usage_summary.setMaximumWidth(650)
         self.lbl_usage_summary.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        self.lbl_usage_summary.setWordWrap(True)
+        self.lbl_usage_summary.setWordWrap(False)
         self.lbl_usage_summary.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.header_info_card = QFrame()
         self.header_info_card.setObjectName("HeaderInfoCard")
@@ -235,10 +234,10 @@ class MainWindow(QMainWindow):
         self.btn_ui_language.setMenu(self.ui_language_menu)
         self._update_ui_language_button()
 
-        self.btn_usage = QPushButton(tr("main.usage_prices"))
+        self.btn_usage = QPushButton(tr("main.usage_history"))
         self.btn_usage.setFixedHeight(30)
-        self.btn_usage.setToolTip(tr("main.view_request_history_and_editable_provid"))
-        self.btn_usage.clicked.connect(self.open_usage_pricing)
+        self.btn_usage.setToolTip(tr("main.view_usage_history"))
+        self.btn_usage.clicked.connect(self.open_usage_history)
 
         btn_help = QPushButton(tr("main.help"))
         btn_help.setMinimumWidth(60)
@@ -635,6 +634,7 @@ class MainWindow(QMainWindow):
             ollama_url=api_config["endpoint_url"],
             ollama_token=api_config["token"],
             thinking_level=api_config["thinking_level"],
+            ollama_thinking=api_config.get("ollama_thinking"),
             system_prompt=system_prompt,
             connection_profile_id=api_config["connection_profile_id"],
             request_pacing=api_config["request_pacing"],
@@ -666,6 +666,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(self.completed_batch_tasks)
 
         status = result.status
+        self.translator_page.set_page_thinking(path, result.thinking_summary)
         fname = os.path.basename(path)
         request_language_pair = self.translator_page.pending_language_pairs.pop(path, None)
         usage = result.usage or {}
@@ -1048,6 +1049,7 @@ class MainWindow(QMainWindow):
             self.translator_page.page_bubbles_data.clear()
             self.translator_page.path_dialogues_map.clear()
             self.translator_page.page_token_usage.clear()
+            self.translator_page.page_thinking_data.clear()
             self.translator_page.page_language_pairs.clear()
             self.translator_page.pending_language_pairs.clear()
             self.translator_page.reset_extraction_data()
@@ -1179,15 +1181,41 @@ class MainWindow(QMainWindow):
         provider = config["provider_id"]
         model = config["model"]
         thinking = str(config.get("thinking_level", "")).strip().lower()
-        thinking_available = (
-            provider == "gemini"
-            and bool(thinking)
-            and bool(AIClientManager.get_provider("gemini").supported_thinking_levels(model))
-        )
-        if not thinking_available:
-            thinking_label = tr("main.thinking_not_available")
+        if provider == "ollama":
+            thinking_available = True
+            ollama_thinking = config.get("ollama_thinking")
+            if ollama_thinking is None:
+                thinking_label = tr("main.thinking_ollama_default")
+            elif isinstance(ollama_thinking, bool):
+                thinking_label = tr(
+                    "main.thinking_ollama_enabled" if ollama_thinking else "main.thinking_ollama_disabled"
+                )
+            else:
+                normalized_ollama_level = str(ollama_thinking).strip().lower()
+                thinking_label = (
+                    tr(f"main.thinking_{normalized_ollama_level}")
+                    if normalized_ollama_level in {"minimal", "low", "medium", "high"}
+                    else str(ollama_thinking)
+                )
+        elif provider == "openrouter":
+            # This card reports the option sent in the request, not a verified
+            # capability. OpenRouter model/provider metadata can be incomplete.
+            selected_reasoning = str(config.get("openrouter_reasoning") or "enabled").lower()
+            thinking_available = True
+            if selected_reasoning == "disabled":
+                thinking_label = tr("api_settings.openrouter_reasoning_disabled")
+            else:
+                thinking_label = tr("api_settings.openrouter_reasoning_enabled_default")
         else:
-            thinking_label = tr(f"main.thinking_{thinking}")
+            thinking_available = (
+                provider == "gemini"
+                and bool(thinking)
+                and bool(AIClientManager.get_provider("gemini").supported_thinking_levels(model))
+            )
+            thinking_label = (
+                tr(f"main.thinking_{thinking}") if thinking_available
+                else tr("main.thinking_not_available")
+            )
         provider_label = html.escape(str(config.get("provider_name") or provider.title()))
         model_label = html.escape(str(model or tr("main.no_model_selected")))
         thinking_label = html.escape(thinking_label)
@@ -1232,44 +1260,43 @@ class MainWindow(QMainWindow):
             time_label = tr("main.total_work_time", duration=duration)
         else:
             time_label = ""
-        activity = self._localized_request_status()
-        activity_color = "#ff5252"
-        if self._request_status in ("Ready", "Batch complete"):
-            activity_color = "#00e676"
-        elif self._request_status in (
-            "Waiting to send", "Waiting for next page",
-            "Working — waiting for API response", "Stopping",
-        ):
-            activity_color = "#00d4ff"
-        self.lbl_usage_summary.setText(
-            tr(
-                "main.header_info_status_escape",
-                header_info=self._header_info,
-                activity_color=activity_color,
-                escape=html.escape(activity),
-                time_line=(
-                    f"<br><span style='color:{time_color}'>{html.escape(time_label)}</span>"
-                    if time_label else ""
-                ),
-            )
+        time_line = (
+            f"<br><span style='color:{time_color}'>{html.escape(time_label)}</span>"
+            if time_label else ""
         )
+        status_text = self._localized_request_status()
+        status_color = self._request_status_color()
+        self.lbl_usage_summary.setText(tr(
+            "main.header_info_status_escape",
+            header_info=self._header_info,
+            activity_color=status_color,
+            escape=html.escape(status_text),
+            time_line=time_line,
+        ))
 
-    def _localized_request_status(self):
-        """Translate fixed request states while keeping internal state values stable."""
-        keys = {
+    def _localized_request_status(self) -> str:
+        """Return the current connection/work state using the active UI locale."""
+        status_keys = {
             "Ready": "main.status_ready",
-            "Complete": "main.status_complete",
-            "Failed": "main.status_failed",
             "Credentials needed": "main.status_credentials_needed",
-            "Waiting to send": "main.status_waiting_to_send",
             "Waiting for next page": "main.status_waiting_for_next_page",
+            "Waiting to send": "main.status_waiting_to_send",
             "Working — waiting for API response": "main.status_working_waiting_api",
-            "Stopping": "main.status_stopping",
+            "Complete": "main.status_complete",
             "Batch complete": "main.status_batch_complete",
             "Batch finished": "main.status_batch_finished",
+            "Failed": "main.status_failed",
+            "Stopping": "main.status_stopping",
         }
-        key = keys.get(self._request_status)
-        return tr(key) if key else self._request_status
+        return tr(status_keys.get(self._request_status, "main.status_ready"))
+
+    def _request_status_color(self) -> str:
+        """Keep connection readiness and active work states visually distinct."""
+        if self._request_status in {"Ready", "Complete", "Batch complete"}:
+            return "#00e676"
+        if self._request_status in {"Credentials needed", "Failed"}:
+            return "#ff5252"
+        return "#ffd600"
 
     def _start_timed_job(self, status: str = "Waiting to send"):
         self.elapsed_timer.stop()
@@ -1335,14 +1362,13 @@ class MainWindow(QMainWindow):
         self.lbl_rpd_status.setText(text)
         self.lbl_rpd_status.setStyleSheet(f"color: {color}; font-size: 9px; font-weight: bold;")
 
-    def open_usage_pricing(self):
-        """Opens editable price tables and request history."""
+    def open_usage_history(self):
+        """Opens the local provider usage history."""
         config = self.translator_page.get_active_api_config()
-        dialog = UsagePricingDialog(
+        dialog = UsageHistoryDialog(
             self.usage_manager,
             config["provider_id"],
             config["model"],
-            config["connection_profile_id"],
             self,
             connection_profile_name=config["connection_profile_name"],
             connection_profiles={

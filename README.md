@@ -40,12 +40,14 @@ The packaged application is currently available for **Windows**. Packages for ma
 * **Work through a batch:** Translate pages sequentially and review finished pages while the rest of the batch continues.
 * **Choose your reading setup:** Select a comic medium, source and target languages, and optional text-reading settings.
 * **Customize translation guidance:** Add style and terminology rules, and choose which text types and notes the AI should handle.
-* **Use saved provider profiles:** Keep separate provider accounts, credentials, models, and supported settings.
-* **Review usage and prices:** See available token usage and local cost estimates based on configurable provider rates.
+* **Choose how the AI thinks:** Turn extra reasoning on or off when available. The selected model decides how much to use, and some models require it.
+* **Review AI summaries:** See a short reasoning summary when your chosen model provides one.
+* **Use saved provider profiles:** Keep separate provider accounts and model choices for your projects.
+* **Review usage history:** See dates, providers, profiles, request attempts, and token counts when the provider reports them.
 * **Export your work:** Create Manga Cleaner scripts, plain-text files, or Word documents.
 * **Use the canvas comfortably:** Scroll long pages, zoom with Ctrl or Alt + mouse wheel, pan by holding Space, and reset zoom with a middle click.
 
-Currently supported AI providers are Google Gemini and Ollama. Provider availability and model capabilities depend on the provider configuration.
+Connect with **Google Gemini**, **Ollama** (local or cloud), or **OpenRouter**. Available models and features depend on your provider account and the model you choose.
 
 ---
 
@@ -58,10 +60,6 @@ Manga Translate Studio is a sibling project to [Manga Cleaner Studio](https://gi
 * **[santiagodvergara05-debug](https://github.com/santiagodvergara05-debug):** Core contributor to Manga Cleaner Studio and lead architect of Manga Translate Studio.
 
 ---
-
-## 🧑‍💻 Developers and contributors
-
-Source setup, the project directory map, packaging instructions, provider contribution guidance, and pull-request checks are in [CONTRIBUTING.md](CONTRIBUTING.md). For interface language contributions, see [TRANSLATION.md](TRANSLATION.md).
 
 ## 📜 License
 

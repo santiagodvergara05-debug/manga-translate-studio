@@ -38,12 +38,14 @@ Manga Translate Studio 可帮助你翻译漫画页面、审校翻译结果，并
 - **批量处理：** 按顺序批量翻译页面，在其余页面继续处理的同时，即可提前审校已完成的页面。
 - **自定义阅读设置：** 选择漫画媒介类型、源语言与目标语言，以及可选的文本阅读顺序设置。
 - **自定义翻译指南：** 添加文风和术语规范，并指定需要由 AI 处理的文本类型和注释。
-- **使用已保存的服务商配置：** 独立管理不同服务商的账号、密钥、模型及支持的参数设置。
-- **查看用量与费用：** 查看可用 Token 消耗量，并根据可配置的服务商费率查看本地费用估算。
+- **选择 AI 的思考方式：** 在支持时开启或关闭额外推理。推理程度由所选模型决定；部分模型要求必须开启。
+- **查看 AI 摘要：** 所选模型提供推理摘要时，可以查看该摘要。
+- **使用已保存的服务商配置：** 分别保存不同服务商的账号和所选模型。
+- **查看使用记录：** 查看日期、服务商、配置档案、请求尝试次数，以及服务商提供的 Token 用量。
 - **导出工作成果：** 导出为 Manga Cleaner 脚本、纯文本文件或 Word 文档。
 - **流畅的画布操作：** 支持长图滚动浏览、使用 Ctrl 或 Alt + 鼠标滚轮缩放、按住空格键拖动画布，以及点击鼠标中键重置缩放。
 
-目前支持的 AI 服务商为 Google Gemini 和 Ollama。具体服务可用性及模型功能取决于服务商配置。
+可连接 **Google Gemini**、**Ollama**（本地或云端）或 **OpenRouter**。可用模型和功能取决于你的服务商账号及所选模型。
 
 ---
 
@@ -56,10 +58,6 @@ Manga Translate Studio 是 [Manga Cleaner Studio](https://github.com/NeTRuNNeRGL
 - **[santiagodvergara05-debug](https://github.com/santiagodvergara05-debug)：** Manga Cleaner Studio 核心贡献者，以及 Manga Translate Studio 的首席架构师。
 
 ---
-
-## 🧑‍💻 开发者与贡献者
-
-源码环境配置、项目目录结构说明、打包指南、服务商接入贡献规范及 Pull Request 检查项请参阅 [CONTRIBUTING.md](../../CONTRIBUTING.md)。如需参与界面语言本地化贡献，请参阅 [TRANSLATION.md](../../TRANSLATION.md)。
 
 ## 📜 许可证
 

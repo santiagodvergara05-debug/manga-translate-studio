@@ -129,10 +129,15 @@ class APIRequestAudit:
         self.response_mode = str(response_mode)
         self.thinking_level = str(thinking_level or "").strip().lower()
         self.created_at = datetime.now().astimezone()
-        self.include_content = bool(get_user_setting("api_request_log_content", False))
-        self.include_request_events = bool(
-            get_user_setting("api_request_log_request_events", True)
-        )
+        full_history = get_user_setting("api_request_full_history", None)
+        if full_history is None:
+            full_history = all(bool(get_user_setting(key, default)) for key, default in (
+                ("api_request_logging", False),
+                ("api_request_log_request_events", True),
+                ("api_request_log_content", False),
+            ))
+        self.include_content = bool(full_history)
+        self.include_request_events = bool(full_history)
         self.system_prompt = system_prompt if self.include_content else ""
         self.user_prompt = user_prompt if self.include_content else ""
         self._pending_events = []
@@ -140,7 +145,14 @@ class APIRequestAudit:
 
     @classmethod
     def create_if_enabled(cls, **request_data):
-        if not bool(get_user_setting("api_request_logging", False)):
+        enabled = get_user_setting("api_request_full_history", None)
+        if enabled is None:
+            enabled = all(bool(get_user_setting(key, default)) for key, default in (
+                ("api_request_logging", False),
+                ("api_request_log_request_events", True),
+                ("api_request_log_content", False),
+            ))
+        if not bool(enabled):
             return None
         return cls(**request_data)
 
@@ -157,6 +169,8 @@ class APIRequestAudit:
         }
         if self.provider.lower() == "gemini" and self.thinking_level:
             record["thinking_level"] = self.thinking_level
+        elif self.provider.lower() == "openrouter" and self.thinking_level:
+            record["reasoning_effort"] = self.thinking_level
         return record
 
     @staticmethod

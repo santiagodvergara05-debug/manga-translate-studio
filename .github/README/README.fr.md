@@ -38,12 +38,14 @@ L'application empaquetée est actuellement disponible pour **Windows**. Les paqu
 - **Travailler par lots :** Traduisez les pages séquentiellement et révisez les pages terminées pendant que le reste du lot continue d'être traité.
 - **Choisir votre configuration de lecture :** Sélectionnez le type de bande dessinée, les langues source et cible, ainsi que des paramètres optionnels de lecture du texte.
 - **Personnaliser les consignes de traduction :** Ajoutez des règles de style et de terminologie, et choisissez quels types de textes et de notes l'IA doit traiter.
-- **Utiliser des profils de fournisseurs enregistrés :** Conservez séparément vos comptes de fournisseurs, identifiants, modèles et paramètres pris en charge.
-- **Consulter l'utilisation et les tarifs :** Visualisez la consommation de jetons disponible et les estimations de coûts locaux basées sur des tarifs configurables par fournisseur.
+- **Choisir comment l'IA raisonne :** Activez ou désactivez le raisonnement supplémentaire lorsqu'il est disponible. Le modèle choisi détermine le niveau utilisé ; certains modèles l'exigent.
+- **Consulter les résumés de l'IA :** Affichez un résumé du raisonnement lorsque le modèle choisi en fournit un.
+- **Utiliser des profils de fournisseurs enregistrés :** Gardez vos comptes de fournisseurs et vos modèles sélectionnés séparés.
+- **Consulter l'historique d'utilisation :** Retrouvez les dates, fournisseurs, profils, tentatives de requête et nombres de jetons lorsque le fournisseur les communique.
 - **Exporter votre travail :** Générez des scripts Manga Cleaner, des fichiers texte brut ou des documents Word.
 - **Utiliser le canevas confortablement :** Faites défiler les longues pages, zoomez avec Ctrl ou Alt + molette de la souris, déplacez la vue en maintenant Espace et réinitialisez le zoom d'un clic central.
 
-Les fournisseurs d'IA actuellement pris en charge sont Google Gemini et Ollama. La disponibilité des fournisseurs et les capacités des modèles dépendent de la configuration de chaque fournisseur.
+Connectez-vous à **Google Gemini**, **Ollama** (en local ou dans le cloud) ou **OpenRouter**. Les modèles et fonctionnalités disponibles dépendent de votre compte et du modèle choisi.
 
 ---
 
@@ -56,10 +58,6 @@ Manga Translate Studio est un projet frère de [Manga Cleaner Studio](https://gi
 - **[santiagodvergara05-debug](https://github.com/santiagodvergara05-debug) :** Contributeur principal de Manga Cleaner Studio et architecte en chef de Manga Translate Studio.
 
 ---
-
-## 🧑‍💻 Développeurs et contributeurs
-
-La configuration du code source, l'arborescence du projet, les instructions d'empaquetage, le guide de contribution pour les fournisseurs et les vérifications des pull requests se trouvent dans [CONTRIBUTING.md](../../CONTRIBUTING.md). Pour contribuer aux langues de l'interface, consultez [TRANSLATION.md](../../TRANSLATION.md).
 
 ## 📜 Licence
 

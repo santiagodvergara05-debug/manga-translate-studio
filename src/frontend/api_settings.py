@@ -8,14 +8,16 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QThread, Signal, QTimer
 from PySide6.QtGui import QIntValidator
 
 from src.backend.ai_client import AIClientManager, FetchModelsWorker
@@ -25,16 +27,40 @@ from src.backend.usage_manager import UsageManager
 from src.utils.i18n import get_user_setting, save_user_setting, tr
 
 
+class OllamaThinkingWorker(QThread):
+    """Fetch model-declared Ollama thinking controls without blocking the UI."""
+
+    result_ready = Signal(int, object, str)
+
+    def __init__(self, request_id, endpoint, model, token):
+        super().__init__()
+        self.request_id = request_id
+        self.endpoint = endpoint
+        self.model = model
+        self.token = token
+
+    def run(self):
+        try:
+            result = AIClientManager.get_provider("ollama").get_thinking_capabilities(
+                self.endpoint, self.model, self.token
+            )
+            self.result_ready.emit(self.request_id, result, "")
+        except Exception as error:
+            self.result_ready.emit(self.request_id, {"values": [], "default": None}, type(error).__name__)
+
+
 class APISettingsDialog(QDialog):
     """Edits the saved provider, API credentials, endpoint, and model."""
 
     def reject(self):
-        if self.fetch_worker is not None and self.fetch_worker.isRunning():
+        if ((self.fetch_worker is not None and self.fetch_worker.isRunning())
+                or (self._ollama_thinking_worker is not None and self._ollama_thinking_worker.isRunning())):
             return
         super().reject()
 
     def closeEvent(self, event):
-        if self.fetch_worker is not None and self.fetch_worker.isRunning():
+        if ((self.fetch_worker is not None and self.fetch_worker.isRunning())
+                or (self._ollama_thinking_worker is not None and self._ollama_thinking_worker.isRunning())):
             event.ignore()
             return
         super().closeEvent(event)
@@ -51,12 +77,21 @@ class APISettingsDialog(QDialog):
         self._loaded_provider = None
         self._loaded_lan_mode = False
         self.fetch_worker = None
+        self._ollama_thinking_worker = None
+        self._ollama_thinking_request_id = 0
+        self._all_models = []
+        self._model_catalogs = self.credential_manager.get_model_catalogs()
+        self._selected_model_text = ""
 
         self.setWindowTitle(tr("api_settings.api_and_model_settings"))
-        self.setMinimumWidth(620)
+        self.setMinimumSize(760, 500)
+        self.resize(900, 590)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(7)
         form = QFormLayout()
+        form.setVerticalSpacing(5)
         self.form = form
 
         self.provider_combo = QComboBox()
@@ -83,17 +118,42 @@ class APISettingsDialog(QDialog):
         self.model_combo = QComboBox()
         self.model_combo.setEditable(False)
         self.model_combo.setMaxVisibleItems(8)
+        self.model_combo.setMinimumContentsLength(58)
+        self.model_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.model_combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         # Windows' native popup ignores maxVisibleItems for a non-editable combo.
         # Force Qt's popup so long model lists stay bounded and scrollable.
         self.model_combo.setStyleSheet("QComboBox { combobox-popup: 0; }")
         form.addRow(tr("api_settings.model"), self.model_combo)
+        self.model_search = QLineEdit()
+        self.model_search.setPlaceholderText(f"⌕ {tr('api_settings.model')}...")
+        self.model_search.setClearButtonEnabled(True)
+        self.model_search.textChanged.connect(self._filter_model_list)
+        form.addRow("", self.model_search)
+        self.model_search_row_label = form.labelForField(self.model_search)
+        self.model_combo.currentTextChanged.connect(self._remember_model_selection)
 
         self.thinking_combo = QComboBox()
         self.thinking_combo.setToolTip(
             tr("api_settings.gemini_3_only_higher_levels_can")
         )
         form.addRow(tr("api_settings.thinking_level"), self.thinking_combo)
+        self.ollama_thinking_combo = QComboBox()
+        self.ollama_thinking_combo.setEnabled(False)
+        form.addRow(tr("api_settings.thinking_level"), self.ollama_thinking_combo)
+        self.ollama_thinking_row_label = form.labelForField(self.ollama_thinking_combo)
+        self.openrouter_reasoning_combo = QComboBox()
+        self.openrouter_reasoning_combo.addItem(
+            tr("api_settings.openrouter_reasoning_enabled_default"), "enabled"
+        )
+        self.openrouter_reasoning_combo.addItem(
+            tr("api_settings.openrouter_reasoning_disabled"), "disabled"
+        )
+        form.addRow(tr("api_settings.thinking_level"), self.openrouter_reasoning_combo)
+        self.openrouter_reasoning_row_label = form.labelForField(self.openrouter_reasoning_combo)
         self.model_combo.currentTextChanged.connect(self._update_thinking_levels)
+        self.model_combo.currentTextChanged.connect(self._refresh_ollama_thinking_capabilities)
+        self.model_combo.currentTextChanged.connect(self._refresh_openrouter_reasoning_capabilities)
 
         self.rpd_container = QWidget()
         rpd_layout = QHBoxLayout(self.rpd_container)
@@ -121,13 +181,13 @@ class APISettingsDialog(QDialog):
 
         profile_row = QHBoxLayout()
         self.profile_combo = QComboBox()
-        self.profile_name_input = QLineEdit()
-        self.profile_name_input.setPlaceholderText(tr("api_settings.profile_name"))
         self.add_profile_button = QPushButton(tr("api_settings.add"))
+        self.rename_profile_button = QPushButton(tr("api_settings.rename_profile"))
+        self.rename_profile_button.setToolTip(tr("api_settings.rename_profile"))
         self.remove_profile_button = QPushButton(tr("api_settings.remove"))
-        profile_row.addWidget(self.profile_combo, 2)
-        profile_row.addWidget(self.profile_name_input, 2)
+        profile_row.addWidget(self.profile_combo, 1)
         profile_row.addWidget(self.add_profile_button)
+        profile_row.addWidget(self.rename_profile_button)
         profile_row.addWidget(self.remove_profile_button)
         form.addRow(tr("api_settings.connection_profile"), profile_row)
         connection_note = QLabel(tr("api_settings.choose_a_saved_connection_to_load"))
@@ -140,29 +200,21 @@ class APISettingsDialog(QDialog):
         audit_layout = QVBoxLayout(audit_group)
         self.request_logging_checkbox = QCheckBox(tr("api_settings.request_history_enable"))
         self.request_logging_checkbox.setChecked(bool(get_user_setting("api_request_logging", False)))
-        self.request_events_checkbox = QCheckBox(
-            tr("api_settings.request_history_requests")
-        )
-        self.request_events_checkbox.setChecked(
-            bool(get_user_setting("api_request_log_request_events", True))
-        )
-        self.request_content_checkbox = QCheckBox(tr("api_settings.request_history_content"))
-        self.request_content_checkbox.setChecked(bool(get_user_setting("api_request_log_content", False)))
-        self.request_events_checkbox.setEnabled(self.request_logging_checkbox.isChecked())
-        self.request_content_checkbox.setEnabled(self.request_logging_checkbox.isChecked())
-        def update_request_content_option(enabled):
-            if not enabled:
-                self.request_content_checkbox.setChecked(False)
-            self.request_events_checkbox.setEnabled(enabled)
-            self.request_content_checkbox.setEnabled(enabled)
-        self.request_logging_checkbox.toggled.connect(update_request_content_option)
+        saved_full_history = get_user_setting("api_request_full_history", None)
+        if saved_full_history is None:
+            # Migrate only users who had explicitly enabled all previous log options.
+            saved_full_history = all(bool(get_user_setting(key, default)) for key, default in (
+                ("api_request_logging", False),
+                ("api_request_log_request_events", True),
+                ("api_request_log_content", False),
+            ))
+        self.request_logging_checkbox.setChecked(bool(saved_full_history))
         audit_note = QLabel(tr("api_settings.request_history_privacy"))
         audit_note.setWordWrap(True)
         audit_note.setStyleSheet("color: #888899; font-size: 10px;")
         audit_layout.addWidget(self.request_logging_checkbox)
-        audit_layout.addWidget(self.request_events_checkbox)
-        audit_layout.addWidget(self.request_content_checkbox)
         audit_layout.addWidget(audit_note)
+        audit_group.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         layout.addWidget(audit_group)
 
         connect_row = QHBoxLayout()
@@ -185,8 +237,8 @@ class APISettingsDialog(QDialog):
         self._loaded_provider = self._provider_id()
         self.provider_combo.currentIndexChanged.connect(self._provider_changed)
         self.profile_combo.currentIndexChanged.connect(self._profile_changed)
-        self.profile_name_input.textEdited.connect(self._profile_name_changed)
         self.add_profile_button.clicked.connect(self._add_profile)
+        self.rename_profile_button.clicked.connect(self._rename_profile)
         self.remove_profile_button.clicked.connect(self._remove_profile)
         self._populate_profiles(self._active_profile_id)
         self.lan_mode.toggled.connect(self._lan_mode_toggled)
@@ -195,11 +247,34 @@ class APISettingsDialog(QDialog):
     def _provider_id(self) -> str:
         return str(self.provider_combo.currentData() or "gemini")
 
+    def _remember_model_selection(self, model: str):
+        """Keep the chosen model stable while the visible catalog is filtered."""
+        self._selected_model_text = str(model or "").strip()
+
+    def _filter_model_list(self, query: str):
+        """Filter the visible model choices while retaining the full saved catalog."""
+        needle = str(query or "").strip().casefold()
+        selected = self._selected_model_text
+        visible = [model for model in self._all_models if needle in model.casefold()]
+        combo = self.model_combo
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItems(visible)
+        index = combo.findText(selected, Qt.MatchExactly) if selected else -1
+        if index >= 0:
+            combo.setCurrentIndex(index)
+        else:
+            combo.setCurrentIndex(-1)
+        combo.blockSignals(False)
+        self.model_search.setVisible(len(self._all_models) > 20)
+        self.model_search.setEnabled(bool(getattr(self._current_provider(), "is_available", True)))
+        if self.model_search_row_label is not None:
+            self.model_search_row_label.setVisible(len(self._all_models) > 20)
     def _update_thinking_levels(self, *_):
         if self._provider_id() != "gemini":
             return
         previous = str(self.thinking_combo.currentData() or "").lower()
-        levels = GeminiProvider.supported_thinking_levels(self.model_combo.currentText())
+        levels = GeminiProvider.supported_thinking_levels(self._selected_model_text)
         self.thinking_combo.blockSignals(True)
         self.thinking_combo.clear()
         for level in levels:
@@ -213,8 +288,99 @@ class APISettingsDialog(QDialog):
             self.thinking_combo.setCurrentIndex(0)
         self.thinking_combo.blockSignals(False)
 
+    def _refresh_ollama_thinking_capabilities(self, *_):
+        """Load only thinking controls reported by the selected Ollama model."""
+        if self._loading or self._provider_id() != "ollama":
+            return
+        model = self._selected_model_text.strip()
+        self.ollama_thinking_combo.clear()
+        if not model:
+            self.ollama_thinking_combo.setEnabled(False)
+            return
+        provider_id, endpoint, token = self._connection_values()
+        self._ollama_thinking_request_id += 1
+        request_id = self._ollama_thinking_request_id
+        worker = self._ollama_thinking_worker
+        if worker is not None and worker.isRunning():
+            # Its result will be discarded as stale; retry after its thread exits.
+            return
+        self.ollama_thinking_combo.setEnabled(False)
+        self._ollama_thinking_worker = OllamaThinkingWorker(request_id, endpoint, model, token)
+        self._ollama_thinking_worker.result_ready.connect(self._on_ollama_thinking_capabilities)
+        self._ollama_thinking_worker.start()
+
+    def _on_ollama_thinking_capabilities(self, request_id, capabilities, _error_type):
+        if request_id != self._ollama_thinking_request_id:
+            QTimer.singleShot(50, self._refresh_ollama_thinking_capabilities)
+            return
+        if self._provider_id() != "ollama":
+            return
+        values = capabilities.get("values", []) if isinstance(capabilities, dict) else []
+        default = capabilities.get("default") if isinstance(capabilities, dict) else None
+        profile = self._profiles.get(self._selected_profile_id(), {})
+        creds = profile.get("credentials", {})
+        draft = self._drafts.get(self._selected_profile_id(), {})
+        configured_model = draft.get("ollama_thinking_model", creds.get("ollama_thinking_model", ""))
+        selected = (
+            draft.get("ollama_thinking", creds.get("ollama_thinking"))
+            if configured_model == self._selected_model_text.strip() else None
+        )
+        self.ollama_thinking_combo.clear()
+        supports_thinking = bool(values) and values != [False]
+        if supports_thinking:
+            self.ollama_thinking_combo.addItem(tr("api_settings.ollama_thinking_enabled"), True)
+            self.ollama_thinking_combo.addItem(tr("api_settings.ollama_thinking_disabled"), False)
+        # Migrate previously saved named effort values to enabled, without carrying
+        # a forced low/medium/high level into future requests.
+        if isinstance(selected, str):
+            normalized = selected.strip().lower()
+            selected = normalized not in {"none", "off", "disabled", "false"}
+        if selected is None:
+            selected = True
+        selected_index = self.ollama_thinking_combo.findData(selected)
+        self.ollama_thinking_combo.setCurrentIndex(selected_index if selected_index >= 0 else 0)
+        self.ollama_thinking_combo.setEnabled(supports_thinking)
+
     def _current_provider(self):
         return self.providers[self._provider_id()]
+
+    def _refresh_openrouter_reasoning_capabilities(self, *_):
+        """Keep the reasoning toggle visible for every OpenRouter model."""
+        provider_id = self._provider_id()
+        model = self._selected_model_text.strip()
+        provider = self.providers.get("openrouter")
+        combo = self.openrouter_reasoning_combo
+        profile = self._profiles.get(self._selected_profile_id(), {})
+        creds = profile.get("credentials", {})
+        draft = self._drafts.get(self._selected_profile_id(), {})
+        configured_model = draft.get(
+            "openrouter_reasoning_model", creds.get("openrouter_reasoning_model", "")
+        )
+        selected = (
+            draft.get("openrouter_reasoning", creds.get("openrouter_reasoning"))
+            if configured_model == model else None
+        )
+        selected = "disabled" if str(selected or "").lower() in {"disabled", "none"} else "enabled"
+        mandatory = bool(provider and provider.model_requires_reasoning(model))
+        if mandatory:
+            selected = "enabled"
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(tr("api_settings.openrouter_reasoning_enabled_default"), "enabled")
+        combo.addItem(tr("api_settings.openrouter_reasoning_disabled"), "disabled")
+        index = combo.findData(selected)
+        combo.setCurrentIndex(index if index >= 0 else 0)
+        disabled_item = combo.model().item(1)
+        if disabled_item is not None:
+            disabled_item.setEnabled(not mandatory)
+        combo.setToolTip(
+            tr("api_settings.openrouter_reasoning_mandatory") if mandatory else ""
+        )
+        combo.blockSignals(False)
+        combo.setVisible(provider_id == "openrouter")
+        if self.openrouter_reasoning_row_label is not None:
+            self.openrouter_reasoning_row_label.setVisible(provider_id == "openrouter")
+        combo.setEnabled(provider_id == "openrouter" and bool(getattr(provider, "is_available", True)))
 
     def _selected_profile_id(self):
         return str(self.profile_combo.currentData() or "")
@@ -235,14 +401,11 @@ class APISettingsDialog(QDialog):
         self._update_profile_controls()
 
     def _update_profile_controls(self):
-        profile = self._profiles.get(self._selected_profile_id(), {})
-        self.profile_name_input.blockSignals(True)
-        self.profile_name_input.setText(str(profile.get("name", "")))
-        self.profile_name_input.blockSignals(False)
         provider_id = self._provider_id()
         count = sum(1 for item in self._profiles.values()
                     if str(item.get("provider", "")).lower() == provider_id)
         self.remove_profile_button.setEnabled(count > 1)
+        self.rename_profile_button.setEnabled(bool(self._selected_profile_id()))
 
     def _create_profile(self, provider_id, select=True):
         profile_id = self.credential_manager.new_connection_profile_id()
@@ -264,34 +427,52 @@ class APISettingsDialog(QDialog):
             self._populate_profiles(profile_id)
         return profile_id
 
-    def _capture_profile_name(self):
-        profile_id = self._selected_profile_id()
-        name = self.profile_name_input.text().strip()
-        if profile_id in self._profiles and name:
-            self._profiles[profile_id]["name"] = name
-            index = self.profile_combo.findData(profile_id)
-            if index >= 0:
-                self.profile_combo.setItemText(index, name)
-
-    def _profile_name_changed(self, *_):
-        self._capture_profile_name()
-
     def _profile_changed(self, *_):
         if self._loading:
             return
         if self._loaded_profile_id:
             self._capture_draft(self._loaded_profile_id)
-            name = self.profile_name_input.text().strip()
-            if name:
-                self._profiles[self._loaded_profile_id]["name"] = name
         self._update_profile_controls()
         self._update_fields()
 
     def _add_profile(self):
+        provider_id = self._provider_id()
+        provider_name = getattr(self.providers[provider_id], "display_name", provider_id.title())
+        count = sum(1 for item in self._profiles.values()
+                    if str(item.get("provider", "")).lower() == provider_id)
+        name, accepted = QInputDialog.getText(
+            self,
+            tr("api_settings.add"),
+            tr("api_settings.profile_name"),
+            text=f"{provider_name} {count + 1}",
+        )
+        name = name.strip()
+        if not accepted or not name:
+            return
         self._capture_draft(self._selected_profile_id())
-        self._capture_profile_name()
-        self._create_profile(self._provider_id())
+        profile_id = self._create_profile(provider_id)
+        self._profiles[profile_id]["name"] = name
+        self._populate_profiles(profile_id)
+        self._update_profile_controls()
         self._update_fields()
+
+    def _rename_profile(self):
+        profile_id = self._selected_profile_id()
+        profile = self._profiles.get(profile_id)
+        if not profile:
+            return
+        name, accepted = QInputDialog.getText(
+            self,
+            tr("api_settings.rename_profile"),
+            tr("api_settings.profile_name"),
+            text=str(profile.get("name") or ""),
+        )
+        name = name.strip()
+        if not accepted or not name:
+            return
+        profile["name"] = name
+        self._populate_profiles(profile_id)
+        self._update_profile_controls()
 
     def _remove_profile(self):
         profile_id = self._selected_profile_id()
@@ -366,10 +547,25 @@ class APISettingsDialog(QDialog):
                 str(draft.get("token", creds.get("token", ""))) if requires_endpoint else ""
             )
 
-            self.model_combo.clear()
-            models = draft.get("models_list") or creds.get("models_list") or getattr(provider, "default_models", [])
-            self.model_combo.addItems([str(model) for model in models])
-            self.model_combo.setCurrentText(str(draft.get("model", creds.get("model", ""))))
+            self.model_combo.setEditable(False)
+            if provider_id == "ollama":
+                lane = "local" if is_lan else "cloud"
+                models = self._model_catalogs.get("ollama", {}).get(lane, [])
+                lane_model_key = "ollama_local_model" if is_lan else "ollama_cloud_model"
+                saved_lane_model = draft.get(lane_model_key, creds.get(lane_model_key, ""))
+                legacy_model = creds.get("model", "") if bool(creds.get("lan_mode", True)) == is_lan else ""
+                selected_model = str(saved_lane_model or legacy_model).strip()
+            else:
+                models = self._model_catalogs.get(provider_id, []) or getattr(provider, "default_models", [])
+                selected_model = str(draft.get("model", creds.get("model", ""))).strip()
+            self._all_models = list(dict.fromkeys(str(model) for model in models if str(model).strip()))
+            self._selected_model_text = selected_model
+            if self._selected_model_text and self._selected_model_text not in self._all_models:
+                self._all_models.insert(0, self._selected_model_text)
+            self.model_search.blockSignals(True)
+            self.model_search.clear()
+            self.model_search.blockSignals(False)
+            self._filter_model_list("")
             self._update_thinking_levels()
             thinking_index = self.thinking_combo.findData(
                 str(draft.get("thinking_level", creds.get("thinking_level", "minimal"))).lower()
@@ -377,6 +573,12 @@ class APISettingsDialog(QDialog):
             if thinking_index >= 0:
                 self.thinking_combo.setCurrentIndex(thinking_index)
             self.thinking_combo.setVisible(provider_id == "gemini")
+            self.ollama_thinking_combo.setVisible(provider_id == "ollama")
+            self.openrouter_reasoning_combo.setVisible(False)
+            if self.openrouter_reasoning_row_label is not None:
+                self.openrouter_reasoning_row_label.setVisible(False)
+            if self.ollama_thinking_row_label is not None:
+                self.ollama_thinking_row_label.setVisible(provider_id == "ollama")
             self.thinking_combo.setEnabled(provider_id == "gemini" and bool(self.thinking_combo.count()))
             thinking_label = self.form.labelForField(self.thinking_combo)
             if thinking_label is not None:
@@ -392,9 +594,14 @@ class APISettingsDialog(QDialog):
             self.primary_input.setEnabled(provider_available and not is_lan)
             self.secondary_input.setEnabled(provider_available and self.secondary_input.isVisible())
             self.model_combo.setEnabled(provider_available)
+            self.model_search.setEnabled(provider_available)
             self.thinking_combo.setEnabled(provider_available and provider_id == "gemini" and bool(self.thinking_combo.count()))
-            self.profile_name_input.setEnabled(provider_available)
+            self.ollama_thinking_combo.setEnabled(
+                provider_available and provider_id == "ollama" and self.ollama_thinking_combo.count() > 1
+            )
+            self._refresh_openrouter_reasoning_capabilities()
             self.add_profile_button.setEnabled(provider_available)
+            self.rename_profile_button.setEnabled(provider_available and bool(self._selected_profile_id()))
             self.remove_profile_button.setEnabled(provider_available)
             self.connect_button.setEnabled(provider_available)
             self.button_box.button(QDialogButtonBox.Save).setEnabled(provider_available)
@@ -409,6 +616,8 @@ class APISettingsDialog(QDialog):
         finally:
             self._loading = False
         self._refresh_gemini_rpd_fields()
+        self._refresh_ollama_thinking_capabilities()
+        self._refresh_openrouter_reasoning_capabilities()
 
     def _refresh_gemini_rpd_fields(self, *_):
         """Load the saved RPD meter for the currently selected Gemini profile/model."""
@@ -416,7 +625,7 @@ class APISettingsDialog(QDialog):
             self._rpd_view_key = None
             return
         profile_id = self._selected_profile_id()
-        model = self.model_combo.currentText().strip()
+        model = self._selected_model_text.strip()
         if not profile_id or not model:
             self.rpd_limit_input.setText("0")
             self.rpd_used_input.setText("0")
@@ -456,7 +665,7 @@ class APISettingsDialog(QDialog):
         if self._provider_id() != "gemini":
             return
         profile_id = self._selected_profile_id()
-        model = self.model_combo.currentText().strip()
+        model = self._selected_model_text.strip()
         if not profile_id or not model:
             return
         try:
@@ -475,7 +684,6 @@ class APISettingsDialog(QDialog):
     def _provider_changed(self, *_):
         if self._loaded_provider:
             self._capture_draft(self._selected_profile_id())
-            self._capture_profile_name()
         self._loaded_provider = self._provider_id()
         self._populate_profiles()
         self._update_fields()
@@ -502,11 +710,24 @@ class APISettingsDialog(QDialog):
         )
         previous = self._drafts.get(profile_id, profile.get("credentials", {}))
         values = {
-            "model": self.model_combo.currentText().strip(),
-            "models_list": [self.model_combo.itemText(i) for i in range(self.model_combo.count())],
+            "model": self._selected_model_text,
         }
+        if provider_id == "ollama":
+            values["ollama_local_model" if is_lan else "ollama_cloud_model"] = self._selected_model_text
         if provider_id == "gemini" and self.thinking_combo.count():
             values["thinking_level"] = str(self.thinking_combo.currentData() or "minimal").lower()
+        elif provider_id == "ollama":
+            values["ollama_thinking"] = self.ollama_thinking_combo.currentData()
+            values["ollama_thinking_model"] = self._selected_model_text
+        elif provider_id == "openrouter":
+            values["openrouter_reasoning"] = str(
+                self.openrouter_reasoning_combo.currentData() or "enabled"
+            )
+            values["openrouter_reasoning_model"] = self._selected_model_text
+            model = self._selected_model_text
+            metadata = self.providers[provider_id].get_persistable_model_metadata(model)
+            if metadata:
+                values["openrouter_model_metadata"] = metadata
         if requires_endpoint:
             values.update({
                 "lan_mode": is_lan,
@@ -552,13 +773,14 @@ class APISettingsDialog(QDialog):
         for control in (
             self.provider_combo,
             self.profile_combo,
-            self.profile_name_input,
             self.add_profile_button,
+            self.rename_profile_button,
             self.remove_profile_button,
             self.lan_mode,
             self.primary_input,
             self.secondary_input,
             self.model_combo,
+            self.model_search,
         ):
             control.setEnabled(False)
         self.status_label.setText(tr("api_settings.checking_connection"))
@@ -580,10 +802,11 @@ class APISettingsDialog(QDialog):
         self.button_box.setEnabled(True)
         self.provider_combo.setEnabled(True)
         self.profile_combo.setEnabled(True)
-        self.profile_name_input.setEnabled(True)
         self.add_profile_button.setEnabled(True)
+        self.rename_profile_button.setEnabled(True)
         self._update_profile_controls()
         self.model_combo.setEnabled(True)
+        self.model_search.setEnabled(True)
         provider = self._current_provider()
         provider_available = bool(getattr(provider, "is_available", True))
         self.lan_mode.setEnabled(provider_available and bool(getattr(provider, "has_lan_mode", False)))
@@ -625,15 +848,25 @@ class APISettingsDialog(QDialog):
         self.status_label.setText(tr(status_key, provider=provider.display_name))
         self.status_label.setStyleSheet("color: #00e676; font-weight: bold;")
 
-        selected = self.model_combo.currentText().strip()
-        self.model_combo.clear()
-        self.model_combo.addItems(models)
-        if selected and self.model_combo.findText(selected) >= 0:
-            self.model_combo.setCurrentText(selected)
-        elif selected:
-            self.model_combo.setCurrentText(selected)
-        elif models:
-            self.model_combo.setCurrentIndex(0)
+        selected = self._selected_model_text
+        self._all_models = list(dict.fromkeys(str(model) for model in models if str(model).strip()))
+        if provider_id == "ollama":
+            lane = "local" if is_lan else "cloud"
+            ollama_catalog = self._model_catalogs.setdefault("ollama", {"local": [], "cloud": []})
+            ollama_catalog[lane] = list(self._all_models)
+        else:
+            self._model_catalogs[provider_id] = list(self._all_models)
+        if selected and selected not in self._all_models:
+            self._all_models.insert(0, selected)
+        elif not selected and self._all_models:
+            selected = self._all_models[0]
+            self._selected_model_text = selected
+        self.model_search.blockSignals(True)
+        self.model_search.clear()
+        self.model_search.blockSignals(False)
+        self._filter_model_list("")
+        if selected == self._selected_model_text:
+            self._refresh_ollama_thinking_capabilities()
 
     def _show_error(self, text: str):
         self.status_label.setText(text)
@@ -647,23 +880,24 @@ class APISettingsDialog(QDialog):
         self._save_gemini_rpd_fields()
         profile_id = self._selected_profile_id()
         self._capture_draft(profile_id)
-        self._capture_profile_name()
         for saved_id, values in self._drafts.items():
             if saved_id in self._profiles:
                 self._profiles[saved_id]["credentials"] = values
-        if not profile_id or not self.profile_name_input.text().strip():
+        if not profile_id or not str(self._profiles.get(profile_id, {}).get("name", "")).strip():
             self._show_error(tr("api_settings.enter_connection_profile_name"))
             return
         try:
+            self.credential_manager.save_model_catalogs(self._model_catalogs)
             self.credential_manager.save_connection_profiles(self._profiles, profile_id)
         except (ValueError, OSError) as error:
             self._show_error(str(error))
             return
-        settings_saved = save_user_setting("api_request_logging", self.request_logging_checkbox.isChecked())
-        settings_saved = save_user_setting(
-            "api_request_log_request_events", self.request_events_checkbox.isChecked()
-        ) and settings_saved
-        settings_saved = save_user_setting("api_request_log_content", self.request_content_checkbox.isChecked()) and settings_saved
+        full_history = self.request_logging_checkbox.isChecked()
+        settings_saved = save_user_setting("api_request_logging", full_history)
+        settings_saved = save_user_setting("api_request_full_history", full_history) and settings_saved
+        # Keep legacy preferences aligned for older builds sharing this settings file.
+        settings_saved = save_user_setting("api_request_log_request_events", full_history) and settings_saved
+        settings_saved = save_user_setting("api_request_log_content", full_history) and settings_saved
         if not settings_saved:
             self._show_error(tr("api_settings.request_history_save_failed"))
             return

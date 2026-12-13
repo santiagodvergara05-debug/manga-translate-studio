@@ -39,21 +39,98 @@ class CredentialManager:
                 "key": "",
                 "model": "gemini-3.1-flash-lite",
                 "thinking_level": "minimal",
-                "models_list": ["gemini-3.1-flash-lite", "gemini-1.5-flash", "gemini-1.5-pro"]
             },
             "ollama": {
                 "lan_mode": True,
                 "url": "http://localhost:11434",
                 "token": "",
                 "model": "",
-                "models_list": []
+                "ollama_thinking": None,
+                "ollama_thinking_model": "",
+            },
+            "openrouter": {
+                "key": "",
+                "model": "",
+                "openrouter_reasoning": None,
+                "openrouter_reasoning_model": "",
             },
             "connection_profiles": {},
             "active_connection_profile_id": "",
+            "model_catalogs": {
+                "gemini": ["gemini-3.1-flash-lite", "gemini-1.5-flash", "gemini-1.5-pro"],
+                "ollama": {"local": [], "cloud": []},
+                "openrouter": [],
+            },
         }
         self.data = self.load()
-        if self._ensure_connection_profiles():
+        changed = self._ensure_connection_profiles()
+        changed = self._ensure_model_catalogs() or changed
+        if changed:
             self.save()
+
+    def _ensure_model_catalogs(self) -> bool:
+        """Migrate duplicated per-profile model lists into shared provider catalogs."""
+        catalogs = self.data.get("model_catalogs")
+        if not isinstance(catalogs, dict):
+            catalogs = {}
+        if not isinstance(catalogs.get("gemini"), list):
+            catalogs["gemini"] = []
+        if not isinstance(catalogs.get("openrouter"), list):
+            catalogs["openrouter"] = []
+        ollama_catalog = catalogs.get("ollama")
+        if not isinstance(ollama_catalog, dict):
+            ollama_catalog = {"local": [], "cloud": []}
+        if not isinstance(ollama_catalog.get("local"), list):
+            ollama_catalog["local"] = []
+        if not isinstance(ollama_catalog.get("cloud"), list):
+            ollama_catalog["cloud"] = []
+        changed = self.data.get("model_catalogs") != catalogs
+
+        def merge(target, values):
+            if not isinstance(values, list):
+                return target
+            for value in values:
+                name = str(value).strip()
+                if name and name not in target:
+                    target.append(name)
+            return target
+
+        for provider_id in ("gemini", "openrouter"):
+            provider_settings = self.data.get(provider_id, {})
+            if isinstance(provider_settings, dict):
+                merge(catalogs[provider_id], provider_settings.get("models_list", []))
+        for provider_id, profile in self.data.get("connection_profiles", {}).items():
+            if not isinstance(profile, dict):
+                continue
+            provider = str(profile.get("provider", "")).lower()
+            credentials = profile.get("credentials", {})
+            if not isinstance(credentials, dict):
+                continue
+            if provider in ("gemini", "openrouter"):
+                merge(catalogs[provider], credentials.get("models_list", []))
+            elif provider == "ollama":
+                lane = "local" if credentials.get("lan_mode", True) else "cloud"
+                merge(ollama_catalog[lane], credentials.get("models_list", []))
+
+        catalogs["ollama"] = ollama_catalog
+        self.data["model_catalogs"] = catalogs
+        for provider_id in ("gemini", "ollama", "openrouter"):
+            provider_settings = self.data.get(provider_id)
+            if isinstance(provider_settings, dict) and "models_list" in provider_settings:
+                provider_settings.pop("models_list", None)
+                changed = True
+        for profile in self.data.get("connection_profiles", {}).values():
+            credentials = profile.get("credentials") if isinstance(profile, dict) else None
+            if isinstance(credentials, dict) and "models_list" in credentials:
+                credentials.pop("models_list", None)
+                changed = True
+        return changed
+
+    def get_model_catalogs(self) -> dict:
+        return copy.deepcopy(self.data.get("model_catalogs", {}))
+
+    def save_model_catalogs(self, catalogs: dict):
+        self.data["model_catalogs"] = copy.deepcopy(catalogs)
 
     def _ensure_connection_profiles(self) -> bool:
         """Migrate the current per-provider settings into selectable connection profiles."""
@@ -147,6 +224,11 @@ class CredentialManager:
         self.data["active_connection_profile_id"] = active_profile_id
         self.data["provider"] = provider_id
         self.data[provider_id] = copy.deepcopy(credentials)
+        self.data[provider_id].pop("models_list", None)
+        for profile in self.data["connection_profiles"].values():
+            profile_credentials = profile.get("credentials") if isinstance(profile, dict) else None
+            if isinstance(profile_credentials, dict):
+                profile_credentials.pop("models_list", None)
         self.save()
 
     @staticmethod

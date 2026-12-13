@@ -11,8 +11,6 @@
 
 ---
 
-[English](README.md) | [Español](.github/readme/README.es.md) | [Português (Brasil)](.github/readme/README.pt-BR.md) | [简体中文](.github/readme/README.zh-CN.md) | [한국어](.github/readme/README.ko.md) | [Bahasa Indonesia](.github/readme/README.id.md)
-
 ## 📖 Tentang
 
 Manga Translate Studio membantu Anda menerjemahkan halaman komik, meninjau hasilnya, dan menyiapkan naskah teks untuk digunakan bersama [Manga Cleaner Studio](https://github.com/NeTRuNNeRGLiTCH/manga-cleaner). Aplikasi ini juga dapat menyalin (transkripsi) teks halaman tanpa menerjemahkannya, sehingga Anda dapat memilih alur kerja yang paling sesuai dengan proyek Anda.
@@ -40,12 +38,14 @@ Aplikasi terpaket saat ini tersedia untuk **Windows**. Paket untuk macOS dan Lin
 - **Kerjakan secara massal (batch):** Terjemahkan halaman secara berurutan dan tinjau halaman yang sudah selesai sementara sisa batch terus diproses.
 - **Pilih pengaturan bacaan Anda:** Pilih jenis komik, bahasa sumber dan target, serta pengaturan pembacaan teks opsional.
 - **Sesuaikan panduan terjemahan:** Tambahkan aturan gaya dan terminologi, serta pilih jenis teks dan catatan mana yang harus ditangani oleh AI.
-- **Gunakan profil penyedia tersimpan:** Simpan akun penyedia, kredensial, model, dan pengaturan yang didukung secara terpisah.
-- **Tinjau penggunaan dan harga:** Lihat penggunaan token yang tersedia dan estimasi biaya lokal berdasarkan tarif penyedia yang dapat dikonfigurasi.
+- **Pilih cara AI berpikir:** Aktifkan atau nonaktifkan penalaran tambahan jika tersedia. Model yang dipilih menentukan seberapa banyak penalaran digunakan; beberapa model mewajibkannya.
+- **Lihat ringkasan AI:** Baca ringkasan penalaran jika model yang dipilih menyediakannya.
+- **Gunakan profil penyedia tersimpan:** Pisahkan akun penyedia dan model pilihan Anda.
+- **Tinjau riwayat penggunaan:** Lihat tanggal, penyedia, profil, percobaan permintaan, serta jumlah token jika dilaporkan oleh penyedia.
 - **Ekspor hasil kerja Anda:** Buat skrip Manga Cleaner, file teks biasa, atau dokumen Word.
 - **Gunakan kanvas dengan nyaman:** Gulir halaman panjang, perbesar dengan Ctrl atau Alt + roda mouse, geser dengan menahan Spasi, dan atur ulang zoom dengan klik tengah.
 
-Penyedia AI yang didukung saat ini adalah Google Gemini dan Ollama. Ketersediaan penyedia dan kemampuan model bergantung pada konfigurasi masing-masing penyedia.
+Hubungkan **Google Gemini**, **Ollama** (lokal atau cloud), atau **OpenRouter**. Model dan fitur yang tersedia bergantung pada akun penyedia dan model yang Anda pilih.
 
 ---
 
@@ -58,10 +58,6 @@ Manga Translate Studio adalah proyek saudara dari [Manga Cleaner Studio](https:/
 - **[santiagodvergara05-debug](https://github.com/santiagodvergara05-debug):** Kontributor inti di Manga Cleaner Studio dan arsitek utama Manga Translate Studio.
 
 ---
-
-## 🧑‍💻 Pengembang dan kontributor
-
-Penyiapan kode sumber, peta direktori proyek, petunjuk pemaketan, panduan kontribusi penyedia, dan pemeriksaan pull-request tersedia di [CONTRIBUTING.md](../../CONTRIBUTING.md). Untuk kontribusi bahasa antarmuka, lihat [TRANSLATION.md](../../TRANSLATION.md).
 
 ## 📜 Lisensi
 

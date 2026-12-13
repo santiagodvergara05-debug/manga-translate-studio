@@ -31,6 +31,7 @@ class TranslationResult:
     message: str = ""
     raw_error: str = ""
     debug_response: dict = field(default_factory=dict, repr=False)
+    thinking_summary: str = field(default="", repr=False)
 
 
 class DailyQuotaExceeded(Exception):

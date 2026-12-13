@@ -55,6 +55,29 @@ class OllamaProvider(BaseAIProvider):
                 
         return clean.rstrip("/")
 
+    def get_thinking_capabilities(self, endpoint_url: str, model: str, token: str = "") -> dict:
+        """Return Ollama's model-declared thinking choices; never infer support."""
+        base_url = self.normalize_url(endpoint_url, self.default_endpoint)
+        root_url = base_url[:-3] if base_url.endswith("/v1") else base_url
+        headers = {"Authorization": f"Bearer {token.strip()}"} if token.strip() else {}
+        response = requests.post(
+            f"{root_url}/api/show", headers=headers, json={"model": model}, timeout=5
+        )
+        response.raise_for_status()
+        data = response.json()
+        metadata = data.get("thinking")
+        if not isinstance(metadata, dict):
+            return {"values": [], "default": None}
+        values = metadata.get("values")
+        if not isinstance(values, list):
+            values = []
+        # Only accept the documented primitive values returned by /api/show.
+        values = [v for v in values if isinstance(v, (str, bool)) and (not isinstance(v, str) or v.strip())]
+        default = metadata.get("default")
+        if not isinstance(default, (str, bool)):
+            default = None
+        return {"values": values, "default": default}
+
     def test_and_fetch_models(self, key_or_url: str, auth_token: str = "") -> tuple[bool, list[str], str]:
         """
         Validates connectivity and queries available models from the target Ollama instance.
@@ -117,6 +140,7 @@ class OllamaProvider(BaseAIProvider):
         endpoint_url: str = "",
         token: str = "",
         thinking_level: str = "minimal",
+        ollama_thinking=None,
         system_prompt: str = "",
         response_mode: str = "translation",
         request_audit=None,
@@ -157,6 +181,22 @@ class OllamaProvider(BaseAIProvider):
                         "temperature": 0.2,
                         "response_format": {"type": "json_object"}
                     }
+                    if ollama_thinking is False:
+                        payload["reasoning_effort"] = "none"
+                    elif ollama_thinking is True:
+                        # Use the model-declared default effort without selecting an arbitrary level.
+                        try:
+                            thinking_caps = self.get_thinking_capabilities(base_url, model, token)
+                            default_effort = thinking_caps.get("default")
+                            values = thinking_caps.get("values", [])
+                            if isinstance(default_effort, str):
+                                payload["reasoning_effort"] = default_effort
+                            elif isinstance(default_effort, bool) and values and all(isinstance(v, bool) for v in values):
+                                # Compatibility aliases map to on/off for boolean-only models.
+                                payload["reasoning_effort"] = "high"
+                        except Exception:
+                            # If capability metadata is unavailable, let Ollama use its default.
+                            pass
                     request_count += 1
                     usage_info["request_count"] = request_count
                     res = post_json_with_audit(
@@ -217,6 +257,12 @@ class OllamaProvider(BaseAIProvider):
                         )
 
                     raw_text = choices[0].get("message", {}).get("content", "")
+                    message_data = choices[0].get("message", {}) or {}
+                    thinking_summary = "\n\n".join(
+                        str(message_data.get(key, "")).strip()
+                        for key in ("thinking", "reasoning", "reasoning_content")
+                        if str(message_data.get(key, "")).strip()
+                    ).strip()
                     parsed = self.clean_json_response(raw_text)
                     bubbles = self.normalize_result_entities(parsed, response_mode)
 
@@ -245,6 +291,9 @@ class OllamaProvider(BaseAIProvider):
                         "format": "json",
                         "options": {"num_ctx": 8192, "temperature": 0.2}
                     }
+                    # Omitting the native `think` field preserves the model's configured default.
+                    if ollama_thinking is not None:
+                        payload["think"] = ollama_thinking
                     request_count += 1
                     usage_info["request_count"] = request_count
                     res = post_json_with_audit(
@@ -284,6 +333,7 @@ class OllamaProvider(BaseAIProvider):
                         )
 
                     raw_text = res_json.get("response", "{}")
+                    thinking_summary = str(res_json.get("thinking", "") or "").strip()
                     parsed = self.clean_json_response(raw_text)
                     bubbles = self.normalize_result_entities(parsed, response_mode)
 
@@ -304,14 +354,16 @@ class OllamaProvider(BaseAIProvider):
                         status=ProviderStatus.EMPTY,
                         bubbles=[],
                         usage=usage_info,
-                        message="No text detected on this page (silent panel)."
+                        message="No text detected on this page (silent panel).",
+                        thinking_summary=thinking_summary,
                     )
 
                 return TranslationResult(
                     status=ProviderStatus.SUCCESS,
                     bubbles=bubbles,
                     usage=usage_info,
-                    message=f"Successfully extracted {len(bubbles)} dialogue(s)."
+                    message=f"Successfully extracted {len(bubbles)} dialogue(s).",
+                    thinking_summary=thinking_summary,
                 )
 
             except DailyQuotaExceeded:

@@ -1,6 +1,4 @@
 import time
-import os
-import sys
 import requests
 from src.backend.providers.base_provider import (
     BaseAIProvider, 
@@ -152,8 +150,7 @@ class GeminiProvider(BaseAIProvider):
         }
         if system_prompt.strip():
             payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
-        # Gemini 3 supports configurable thinking. Thought summaries are requested
-        # only in development builds and remain separate from the translation JSON.
+        # Gemini 3 supports configurable thinking and optional provider summaries.
         supported_levels = self.supported_thinking_levels(model)
         if supported_levels:
             level = thinking_level.lower().strip()
@@ -163,10 +160,7 @@ class GeminiProvider(BaseAIProvider):
             # Gemini supports requested thought summaries. Gemma 4 documents the
             # thinking toggle, but not this summary flag; its raw response is logged.
             if not model.lower().startswith("gemma-4-"):
-                payload["generationConfig"]["thinkingConfig"]["includeThoughts"] = (
-                    not getattr(sys, "frozen", False)
-                    and os.environ.get("MTS_DEBUG", "0") == "1"
-                )
+                payload["generationConfig"]["thinkingConfig"]["includeThoughts"] = True
 
         for attempt in range(max_retries + 1):
             try:
@@ -283,8 +277,13 @@ class GeminiProvider(BaseAIProvider):
                         debug_response=res_json,
                     )
 
-                # Extract content parts, safely avoiding thought blocks and null contents
+                # Keep provider-returned thought summaries separate from translation JSON.
                 parts = (cand.get("content") or {}).get("parts", [])
+                thinking_summary = "\n\n".join(
+                    str(part.get("text", "")).strip()
+                    for part in parts
+                    if part.get("thought") is True and str(part.get("text", "")).strip()
+                ).strip()
                 text_parts = [p.get("text", "") for p in parts if "text" in p and not p.get("thought", False)]
                 raw_text = "".join(text_parts).strip()
 
@@ -298,6 +297,7 @@ class GeminiProvider(BaseAIProvider):
                         usage=usage_info,
                         message="No text detected on this page (silent panel).",
                         debug_response=res_json,
+                        thinking_summary=thinking_summary,
                     )
 
                 return TranslationResult(
@@ -306,6 +306,7 @@ class GeminiProvider(BaseAIProvider):
                     usage=usage_info,
                     message=f"Successfully extracted {len(bubbles)} dialogue(s).",
                     debug_response=res_json,
+                    thinking_summary=thinking_summary,
                 )
 
             except DailyQuotaExceeded:

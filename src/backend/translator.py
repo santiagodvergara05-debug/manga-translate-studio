@@ -23,6 +23,7 @@ from src.backend.prompt_manager import PromptManager
 from src.backend.translation_script import TranslationScriptEngine
 from src.backend.credential_manager import CredentialManager
 from src.backend.providers.base_provider import ProviderStatus, TranslationResult
+from src.frontend.thinking_viewer import ThinkingViewerDialog
 from src.backend.ai_client import MultimodalTranslationWorker, AIClientManager
 from src.backend.providers.gemini_provider import GeminiProvider
 from src.frontend.api_settings import APISettingsDialog
@@ -377,6 +378,7 @@ class TranslatorPanel(QWidget):
         self.fetch_worker = None
         self.page_bubbles_data = {}
         self.page_token_usage = {}
+        self.page_thinking_data = {}
         self.page_language_pairs = {}
         self.pending_language_pairs = {}
         self.response_mode = "translation"
@@ -549,12 +551,19 @@ class TranslatorPanel(QWidget):
     def reset_extraction_data(self):
         """Clear in-memory extraction results for the active image project."""
         self.page_extraction_data.clear()
+        self.page_thinking_data.clear()
+        if hasattr(self, "btn_see_thinking"):
+            self.btn_see_thinking.setVisible(False)
 
     def get_active_api_config(self) -> dict:
         """Returns the selected provider and its saved connection details."""
         provider_id = str(self.cred_manager.data.get("provider", "gemini")).lower()
         provider = AIClientManager.get_provider(provider_id)
         creds = self.cred_manager.get_provider_credentials(provider_id)
+        if provider_id == "openrouter":
+            provider.restore_selected_model_metadata(
+                str(creds.get("model", "")).strip(), creds.get("openrouter_model_metadata", {})
+            )
         requires_endpoint = bool(getattr(provider, "requires_endpoint", False))
         is_lan = bool(getattr(provider, "has_lan_mode", False) and creds.get("lan_mode", True))
         default_models = getattr(provider, "default_models", []) or [""]
@@ -568,6 +577,16 @@ class TranslatorPanel(QWidget):
             "token": "",
             "is_lan": is_lan,
             "thinking_level": str(creds.get("thinking_level", "minimal")).lower(),
+            "ollama_thinking": (
+                creds.get("ollama_thinking")
+                if str(creds.get("ollama_thinking_model", "")) == str(creds.get("model", ""))
+                else None
+            ),
+            "openrouter_reasoning": (
+                creds.get("openrouter_reasoning")
+                if str(creds.get("openrouter_reasoning_model", "")) == str(creds.get("model", ""))
+                else None
+            ),
             "request_pacing": str(self.cred_manager.data.get("request_pacing", "low")).lower(),
             "connection_profile_id": self.cred_manager.get_active_connection_profile_id() or f"legacy-{provider_id}",
         }
@@ -681,8 +700,6 @@ class TranslatorPanel(QWidget):
         if thinking_tokens:
             parts.append(f"Think {thinking_tokens:,}")
         parts.append(f"Total {total_tokens or input_tokens + output_tokens + thinking_tokens:,}")
-        if usage.get("cost_usd") is not None:
-            parts.append(f"Cost ${float(usage['cost_usd']):.6f}")
         self.lbl_token_counter.setText(tr("translator.real_join", join=' · '.join(parts)))
         self.lbl_token_counter.setStyleSheet("color: #00e676; font-size: 9px; font-weight: bold;")
         self.lbl_token_counter.setToolTip(
@@ -808,7 +825,14 @@ class TranslatorPanel(QWidget):
         self.btn_add_bubble.setStyleSheet("background-color: #1e1e28; border: 1px solid #444455; color: #00d2ff; font-size: 10px; font-weight: bold; padding: 2px 6px;")
         self.btn_add_bubble.clicked.connect(self.on_manually_add_bubble)
 
+        self.btn_see_thinking = QPushButton(tr("translator.see_thinking"))
+        self.btn_see_thinking.setToolTip(tr("translator.thinking_viewer_notice"))
+        self.btn_see_thinking.setStyleSheet("background-color: #1e1e28; border: 1px solid #444455; color: #00d2ff; font-size: 10px; font-weight: bold; padding: 2px 6px;")
+        self.btn_see_thinking.setVisible(False)
+        self.btn_see_thinking.clicked.connect(self.on_view_thinking)
+
         row_ent_head.addWidget(self.lbl_bubbles, 1)
+        row_ent_head.addWidget(self.btn_see_thinking)
         row_ent_head.addWidget(self.btn_add_bubble)
         lay.addLayout(row_ent_head)
 
@@ -968,6 +992,7 @@ class TranslatorPanel(QWidget):
 
     def load_page_state(self, path: str):
         """Populates the dialogue cards for the page currently loaded in the main viewer."""
+        self._update_thinking_button(path)
         self._reset_bubble_list_scroll()
         if not self.show_token_usage(self.page_token_usage.get(path, {})):
             self.update_token_estimate(path)
@@ -984,6 +1009,28 @@ class TranslatorPanel(QWidget):
         if self.mw.is_batching:
             self.set_page_audit_blocked(self.mw.is_page_blocked_by_batch(path))
         QTimer.singleShot(0, self._reset_bubble_list_scroll)
+
+    def set_page_thinking(self, path: str, summary: str):
+        """Keep provider-returned summary text only for this in-memory page session."""
+        summary = str(summary or "").strip()
+        if summary:
+            self.page_thinking_data[path] = summary
+        else:
+            self.page_thinking_data.pop(path, None)
+        if path == self.mw.current_img_path:
+            self._update_thinking_button(path)
+
+    def _update_thinking_button(self, path: str):
+        available = bool(self.page_thinking_data.get(path, "")) and not self.is_extraction_mode
+        self.btn_see_thinking.setVisible(available)
+
+    def on_view_thinking(self):
+        """Open the summary belonging to the currently selected page."""
+        path = self.mw.current_img_path
+        summary = self.page_thinking_data.get(path, "")
+        if summary:
+            dialog = ThinkingViewerDialog(os.path.basename(path), summary, self)
+            dialog.exec()
 
     def _reset_bubble_list_scroll(self):
         """Return the text-entity list to its first card after changing pages."""
@@ -1092,6 +1139,8 @@ class TranslatorPanel(QWidget):
             ollama_url=api_config["endpoint_url"],
             ollama_token=api_config["token"],
             thinking_level=api_config["thinking_level"],
+            ollama_thinking=api_config.get("ollama_thinking"),
+            openrouter_reasoning=api_config.get("openrouter_reasoning"),
             system_prompt=system_prompt,
             connection_profile_id=api_config["connection_profile_id"],
             request_pacing=api_config["request_pacing"],
@@ -1110,6 +1159,7 @@ class TranslatorPanel(QWidget):
             self.mw._finish_timed_job("Complete")
 
         status = result.status
+        self.set_page_thinking(path, result.thinking_summary)
         fname = os.path.basename(path)
         request_language_pair = self.pending_language_pairs.pop(path, None)
         usage = result.usage or {}
