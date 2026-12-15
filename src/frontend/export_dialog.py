@@ -3,7 +3,7 @@
 import os
 
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QHBoxLayout,
+    QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QRadioButton, QVBoxLayout, QWidget,
     QMessageBox, QFileDialog,
 )
@@ -63,8 +63,8 @@ class ExportDialog(QDialog):
             )
         layout.addLayout(row)
 
-        content_group = QGroupBox(tr("export_dialog.content"))
-        content_layout = QHBoxLayout(content_group)
+        self.content_group = QGroupBox(tr("export_dialog.content"))
+        content_layout = QHBoxLayout(self.content_group)
         self.original_radio = QRadioButton(tr("export_dialog.original"))
         self.translation_radio = QRadioButton(tr("export_dialog.translation"))
         self.both_radio = QRadioButton(tr("export_dialog.both"))
@@ -76,7 +76,27 @@ class ExportDialog(QDialog):
         for radio in (self.original_radio, self.translation_radio, self.both_radio):
             content_layout.addWidget(radio)
         content_layout.addWidget(self.extracted_text_label)
-        layout.addWidget(content_group)
+        layout.addWidget(self.content_group)
+
+        self.delivery_group = QGroupBox(tr("export_dialog.manga_cleaner_delivery"))
+        delivery_layout = QHBoxLayout(self.delivery_group)
+        self.delivery_group_buttons = QButtonGroup(self)
+        self.delivery_radios = {}
+        for action, label_key in (
+            ("both", "export_dialog.action_both"),
+            ("send", "export_dialog.action_send"),
+            ("export_txt", "export_dialog.action_export_txt"),
+        ):
+            radio = QRadioButton(tr(label_key))
+            self.delivery_group_buttons.addButton(radio)
+            radio.toggled.connect(
+                lambda checked, _action=action: checked and self._update_action_button_text()
+            )
+            self.delivery_radios[action] = radio
+            delivery_layout.addWidget(radio)
+        self.delivery_radios["export_txt"].setChecked(True)
+        layout.addWidget(self.delivery_group)
+        self.delivery_group.hide()
 
         folder_row = QHBoxLayout()
         folder_row.addWidget(QLabel(tr("export_dialog.destination_folder")))
@@ -92,6 +112,8 @@ class ExportDialog(QDialog):
 
         self.subtext_check = QCheckBox(tr("export_dialog.include_subtext"))
         self.sfx_meaning_check = QCheckBox(tr("export_dialog.include_sfx_meaning"))
+        self.subtext_check.setChecked(False)
+        self.sfx_meaning_check.setChecked(False)
         self.subtext_check.setEnabled(True)
         self.sfx_meaning_check.setEnabled(True)
         layout.addWidget(self.subtext_check)
@@ -128,7 +150,8 @@ class ExportDialog(QDialog):
         self.pdf_notice = QLabel(tr("export_dialog.pdf_available_later"))
         layout.addWidget(self.pdf_notice)
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        buttons.button(QDialogButtonBox.Save).setText(tr("export_dialog.save"))
+        self.save_button = buttons.button(QDialogButtonBox.Save)
+        self.save_button.setText(tr("export_dialog.save"))
         buttons.button(QDialogButtonBox.Cancel).setText(tr("export_dialog.cancel"))
         buttons.accepted.connect(self._accept_export)
         buttons.rejected.connect(self.reject)
@@ -169,6 +192,11 @@ class ExportDialog(QDialog):
         for key, button in self.format_buttons.items():
             button.setChecked(key == export_format)
         manga_cleaner_only = export_format == "manga_cleaner"
+        self.delivery_group.setVisible(manga_cleaner_only)
+        self.content_group.setVisible(not manga_cleaner_only)
+        self.subtext_check.setVisible(not manga_cleaner_only)
+        self.sfx_meaning_check.setVisible(not manga_cleaner_only)
+        self._update_action_button_text()
         if self.extraction_mode:
             self._update_filename_preview()
             return
@@ -184,6 +212,25 @@ class ExportDialog(QDialog):
         self.sfx_meaning_check.setEnabled(notes_enabled)
         self._update_filename_preview()
 
+    def _selected_manga_cleaner_action(self):
+        for action, radio in self.delivery_radios.items():
+            if radio.isChecked():
+                return action
+        return "export_txt"
+
+    def _update_action_button_text(self):
+        if not hasattr(self, "save_button"):
+            return
+        if self.export_format != "manga_cleaner":
+            self.save_button.setText(tr("export_dialog.save"))
+            return
+        label_key = {
+            "both": "export_dialog.action_both",
+            "send": "export_dialog.action_send",
+            "export_txt": "export_dialog.action_export_txt",
+        }[self._selected_manga_cleaner_action()]
+        self.save_button.setText(tr(label_key))
+
     def get_options(self):
         if self.extraction_mode:
             content_mode = "original"
@@ -195,6 +242,7 @@ class ExportDialog(QDialog):
             content_mode = "both"
         return {
             "format": self.export_format,
+            "manga_cleaner_action": self._selected_manga_cleaner_action(),
             "content_mode": content_mode,
             "include_subtext": self.subtext_check.isChecked(),
             "include_sfx_meaning": self.sfx_meaning_check.isChecked(),

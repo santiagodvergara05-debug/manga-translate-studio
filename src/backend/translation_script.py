@@ -56,22 +56,32 @@ class TranslationScriptEngine:
     @staticmethod
     def sync_full_script_file(script_path: str, project_paths: list, page_dialogues_map: dict):
         """Update script contents while preserving external header and footer metadata."""
-        existing_header = existing_footer = None
+        old_text = ""
         if os.path.exists(script_path):
             try:
                 with open(script_path, "r", encoding="utf-8") as file:
                     old_text = file.read()
-                match = re.search(
-                    r"([\s\S]*?<translation>\s*\n)([\s\S]*?)(\n\s*</translation>[\s\S]*)",
-                    old_text,
-                    re.IGNORECASE,
-                )
-                if match:
-                    existing_header, existing_footer = match.group(1), match.group(3)
             except Exception as error:
                 logger.error(f"[SCRIPT_ENGINE] Error reading existing script: {error}")
 
-        if not existing_header:
+        content = TranslationScriptEngine.render_full_script(
+            old_text, project_paths, page_dialogues_map
+        )
+        os.makedirs(os.path.dirname(script_path) or ".", exist_ok=True)
+        with open(script_path, "w", encoding="utf-8") as file:
+            file.write(content)
+
+    @staticmethod
+    def render_full_script(template_text: str, project_paths: list, page_dialogues_map: dict) -> str:
+        """Render the complete Cleaner script in memory using the normal disk-export rules."""
+        match = re.search(
+            r"([\s\S]*?<translation>\s*\n)([\s\S]*?)(\n\s*</translation>[\s\S]*)",
+            template_text or "",
+            re.IGNORECASE,
+        )
+        if match:
+            existing_header, existing_footer = match.group(1), match.group(3)
+        else:
             existing_header = (
                 "# =====================================================================\n"
                 "# MANGA CLEANER - TRANSLATION SCRIPT TEMPLATE\n"
@@ -93,6 +103,4 @@ class TranslationScriptEngine:
                 )
             body_blocks.append("\n".join(block))
 
-        os.makedirs(os.path.dirname(script_path) or ".", exist_ok=True)
-        with open(script_path, "w", encoding="utf-8") as file:
-            file.write(existing_header + "\n\n".join(body_blocks) + existing_footer)
+        return existing_header + "\n\n".join(body_blocks) + existing_footer

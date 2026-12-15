@@ -6,6 +6,7 @@ provider usage summaries, and bidirectional synchronization with the canvas and 
 """
 
 import html
+import json
 import os
 import re
 import time
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QTimer, QThread
 from PySide6.QtGui import QCloseEvent
+from PySide6.QtNetwork import QLocalSocket
 
 from src.frontend.widgets import FileListWidget
 from src.frontend.canvas import MangaCanvas
@@ -32,6 +34,7 @@ from src.utils import i18n
 from src.utils.logger import logger
 from src.backend.translator import TranslatorPanel
 from src.backend.translation_script import TranslationScriptEngine
+from src.backend import cleaner_bridge
 from src.backend.exporting import build_export_document
 from src.backend.exporting.plain_text import render_plain_text
 from src.frontend.export_dialog import ExportDialog
@@ -956,8 +959,11 @@ class MainWindow(QMainWindow):
         if options["format"] == "pdf":
             return
         output_path = options["output_path"]
-        self.translator_page.remember_export_directory(options["export_directory"])
-        if os.path.exists(output_path):
+        action = options.get("manga_cleaner_action", "export_txt")
+        saves_cleaner_txt = options["format"] != "manga_cleaner" or action in ("both", "export_txt")
+        if options["format"] != "manga_cleaner" or saves_cleaner_txt:
+            self.translator_page.remember_export_directory(options["export_directory"])
+        if saves_cleaner_txt and os.path.exists(output_path):
             answer = QMessageBox.question(
                 self,
                 "Confirmar reemplazo",
@@ -969,7 +975,7 @@ class MainWindow(QMainWindow):
                 return
         if options["format"] == "manga_cleaner":
             self._export_manga_cleaner_script(
-                paths, options["series_title"], options["chapter"], output_path
+                paths, options["series_title"], options["chapter"], output_path, action
             )
             return
 
@@ -1004,8 +1010,8 @@ class MainWindow(QMainWindow):
         except Exception as error:
             QMessageBox.critical(self, "Error al exportar", str(error))
 
-    def _export_manga_cleaner_script(self, paths, series_title, chapter, output_path):
-        """Create a Manga Cleaner script at the selected destination."""
+    def _export_manga_cleaner_script(self, paths, series_title, chapter, output_path, action="export_txt"):
+        """Save and/or send the final Manga Cleaner-compatible script."""
         if not self.translator_page.path_dialogues_map:
             QMessageBox.warning(self, tr("common.notice"), tr("main.there_are_no_translated_or_reviewed"))
             return
@@ -1014,27 +1020,118 @@ class MainWindow(QMainWindow):
             template = TranslationScriptEngine.generate_template(
                 paths, series_title=series_title, chapter_num=chapter
             )
-            with open(output_path, "w", encoding="utf-8") as file:
-                file.write(template)
-            TranslationScriptEngine.sync_full_script_file(
-                output_path,
-                paths, 
+            script_text = TranslationScriptEngine.render_full_script(
+                template,
+                paths,
                 self.translator_page.path_dialogues_map
             )
-            
-            for p in self.translator_page.path_dialogues_map.keys():
-                self.page_states[p] = PageState.SCRIPT_SYNCED
-                self.file_list.update_item_state(
-                    p, "script_synced", tr("widgets.status_written_to_script")
-                )
+            if action in ("both", "export_txt"):
+                os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+                with open(output_path, "w", encoding="utf-8") as file:
+                    file.write(script_text)
+                self._mark_cleaner_script_exported()
 
-            QMessageBox.information(
-                self, 
-                "Exportación completada",
-                f"Se guardó el guion de Manga Cleaner en:\n{output_path}"
-            )
+            if action in ("both", "send"):
+                delivered, error = self._send_script_to_cleaner(
+                    script_text, series_title, chapter, os.path.basename(output_path)
+                )
+                if action == "send" and not delivered:
+                    answer = QMessageBox.question(
+                        self,
+                        tr("main.cleaner_bridge_title"),
+                        tr("main.cleaner_bridge_fallback_save", error=error),
+                        QMessageBox.Save | QMessageBox.Cancel,
+                        QMessageBox.Save,
+                    )
+                    if answer == QMessageBox.Save:
+                        if os.path.exists(output_path):
+                            replace_answer = QMessageBox.question(
+                                self,
+                                tr("main.cleaner_bridge_title"),
+                                f"{output_path}\n\n{tr('main.replace_existing_export')}",
+                                QMessageBox.Yes | QMessageBox.No,
+                                QMessageBox.No,
+                            )
+                            if replace_answer != QMessageBox.Yes:
+                                return
+                        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+                        with open(output_path, "w", encoding="utf-8") as file:
+                            file.write(script_text)
+                        self.translator_page.remember_export_directory(os.path.dirname(output_path))
+                        self._mark_cleaner_script_exported()
+                        QMessageBox.information(
+                            self, tr("main.export_complete"),
+                            tr("main.cleaner_bridge_fallback_saved", path=output_path),
+                        )
+                    return
+
+                if action == "send":
+                    QMessageBox.information(
+                        self, tr("main.cleaner_bridge_title"),
+                        tr("main.cleaner_bridge_delivered"),
+                    )
+                elif delivered:
+                    QMessageBox.information(
+                        self, tr("main.export_complete"),
+                        tr("main.cleaner_bridge_both_success", path=output_path),
+                    )
+                else:
+                    QMessageBox.warning(
+                        self, tr("main.cleaner_bridge_title"),
+                        tr("main.cleaner_bridge_both_partial", path=output_path, error=error),
+                    )
+            else:
+                QMessageBox.information(
+                    self, tr("main.export_complete"),
+                    tr("main.cleaner_bridge_txt_saved", path=output_path),
+                )
         except Exception as e:
             QMessageBox.critical(self, tr("main.save_error"), tr("main.could_not_write_script_file_e", e=e))
+
+    def _mark_cleaner_script_exported(self):
+        for path in self.translator_page.path_dialogues_map:
+            self.page_states[path] = PageState.SCRIPT_SYNCED
+            self.file_list.update_item_state(
+                path, "script_synced", tr("widgets.status_written_to_script")
+            )
+
+    @staticmethod
+    def _send_script_to_cleaner(script_text, series_title, chapter, suggested_name):
+        """Send one authenticated UTF-8 script over the local Qt IPC socket."""
+        try:
+            if len(script_text.encode("utf-8")) > cleaner_bridge.MAX_MESSAGE_BYTES:
+                return False, "The script exceeds the local bridge size limit."
+            message = cleaner_bridge.create_import_message(
+                script_text, series_title, chapter, suggested_name
+            )
+            payload = (
+                json.dumps(message, ensure_ascii=False, separators=(",", ":")) + "\n"
+            ).encode("utf-8")
+            if len(payload) > cleaner_bridge.MAX_MESSAGE_BYTES:
+                return False, "The script exceeds the local bridge size limit."
+
+            socket = QLocalSocket()
+            socket.connectToServer(cleaner_bridge.ENDPOINT_NAME)
+            if not socket.waitForConnected(1200):
+                return False, socket.errorString()
+            socket.write(payload)
+            socket.flush()
+            if not socket.waitForBytesWritten(1800):
+                error = socket.errorString()
+                socket.abort()
+                return False, error
+            if not socket.waitForReadyRead(3500):
+                error = socket.errorString() or "Manga Cleaner did not respond."
+                socket.abort()
+                return False, error
+            response_bytes = bytes(socket.readAll()).split(b"\n", 1)[0]
+            socket.disconnectFromServer()
+            response = json.loads(response_bytes.decode("utf-8"))
+            if response.get("ok") and response.get("status") == "request_received":
+                return True, ""
+            return False, response.get("status", "Manga Cleaner rejected the request.")
+        except (OSError, UnicodeError, ValueError, AttributeError) as error:
+            return False, str(error)
 
     # --- PAGE NAVIGATION & ASSET SYNCHRONIZATION ---
     def on_open_folder(self):
