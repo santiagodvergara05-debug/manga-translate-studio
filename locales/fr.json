@@ -176,7 +176,7 @@
   "main.view_usage_history": "Afficher l’historique et les jetons signalés par les fournisseurs.",
   "meta.language_name": "Français",
   "meta.language_name_english": "French",
-  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
+  "meta.translation_source_sha256": "61c3bc5088b4d2ca58549ac5ebf2ef364ded439c66c55dc606e79eb894f7cda8",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "Impossible de réinitialiser l'espace de travail pendant qu'une traduction ou un traitement par lots est en cours.\n\nVeuillez attendre la fin du processus ou annuler le lot avant de réinitialiser.",
   "reset.do_you_want_to_purge_the": "Voulez-vous vider le projet actuel de la mémoire ?\n\nLes pages chargées, les sessions de traduction actives et les files d'attente seront effacées. Les fichiers sur le disque et vos identifiants API configurés resteront intacts.",
@@ -328,5 +328,18 @@
   "widgets.status_written_to_script": "Écrite dans le script de traduction",
   "locales.invalid.title": "Langue d'interface indisponible",
   "locales.invalid.body": "Le catalogue d'interface {language} sélectionné n'a pas pu être vérifié ({reason}). L'anglais sera utilisé pour cette session.",
-  "locales.invalid.instructions": "Depuis le dossier du projet, mettez à jour locales/{language}.json à l'aide de locales/en.json. Corrigez d'abord les erreurs du vérificateur : supprimez les clés obsolètes signalées comme 'not in en.json' et ajoutez les clés manquantes. Exécutez ensuite :\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\nRedémarrez l'application après vérification."
+  "locales.invalid.instructions": "Depuis le dossier du projet, mettez à jour locales/{language}.json à l'aide de locales/en.json. Corrigez d'abord les erreurs du vérificateur : supprimez les clés obsolètes signalées comme 'not in en.json' et ajoutez les clés manquantes. Exécutez ensuite :\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\nRedémarrez l'application après vérification.",
+  "export_dialog.manga_cleaner_delivery": "Que doit faire Manga Translate ?",
+  "export_dialog.action_both": "Enregistrer le TXT et envoyer",
+  "export_dialog.action_send": "Envoyer à Manga Cleaner",
+  "export_dialog.action_export_txt": "Exporter uniquement en TXT",
+  "main.export_complete": "Export terminé",
+  "main.replace_existing_export": "Ce fichier existe déjà. Le remplacer ?",
+  "main.cleaner_bridge_title": "Passerelle locale Manga Cleaner",
+  "main.cleaner_bridge_delivered": "Le script a été transmis à Manga Cleaner. Confirmez le chargement dans sa fenêtre.",
+  "main.cleaner_bridge_fallback_save": "Impossible de transmettre le script à Manga Cleaner ({error}).\n\nVoulez-vous plutôt enregistrer une copie TXT ?",
+  "main.cleaner_bridge_fallback_saved": "Le script a été enregistré ici :\n{path}",
+  "main.cleaner_bridge_txt_saved": "Le script Manga Cleaner a été enregistré ici :\n{path}",
+  "main.cleaner_bridge_both_success": "Le TXT a été enregistré ici :\n{path}\n\nLe script a été transmis à Manga Cleaner. Confirmez l’importation dans sa fenêtre.",
+  "main.cleaner_bridge_both_partial": "Le TXT a été enregistré ici :\n{path}\n\nÉchec de la transmission à Manga Cleaner : {error}"
 }

@@ -176,7 +176,7 @@
   "main.view_usage_history": "Ver o histórico de uso e os tokens informados pelos provedores.",
   "meta.language_name": "Português (Brasil)",
   "meta.language_name_english": "Portuguese (Brazil)",
-  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
+  "meta.translation_source_sha256": "61c3bc5088b4d2ca58549ac5ebf2ef364ded439c66c55dc606e79eb894f7cda8",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "Não é possível redefinir a área de trabalho enquanto uma tradução ou processamento em lote estiver ativo.\n\nAguarde a conclusão do processo ou cancele o lote antes de redefinir.",
   "reset.do_you_want_to_purge_the": "Deseja limpar o projeto atual da memória?\n\nAs páginas carregadas, sessões de tradução ativas e filas serão removidas. Os arquivos em disco e suas credenciais de API configuradas permanecerão intactos.",
@@ -328,5 +328,18 @@
   "widgets.status_written_to_script": "Gravada no roteiro de tradução",
   "locales.invalid.title": "Idioma da interface indisponível",
   "locales.invalid.body": "Não foi possível verificar o catálogo de interface {language} selecionado ({reason}). O inglês será usado nesta sessão.",
-  "locales.invalid.instructions": "Na pasta do projeto, atualize locales/{language}.json usando locales/en.json. Corrija primeiro os erros do verificador: remova as chaves obsoletas apontadas como 'not in en.json' e adicione as chaves ausentes. Em seguida, execute:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\nReinicie o aplicativo após a verificação."
+  "locales.invalid.instructions": "Na pasta do projeto, atualize locales/{language}.json usando locales/en.json. Corrija primeiro os erros do verificador: remova as chaves obsoletas apontadas como 'not in en.json' e adicione as chaves ausentes. Em seguida, execute:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\nReinicie o aplicativo após a verificação.",
+  "export_dialog.manga_cleaner_delivery": "O que o Manga Translate deve fazer?",
+  "export_dialog.action_both": "Salvar TXT e enviar",
+  "export_dialog.action_send": "Enviar ao Manga Cleaner",
+  "export_dialog.action_export_txt": "Exportar apenas TXT",
+  "main.export_complete": "Exportação concluída",
+  "main.replace_existing_export": "Este arquivo já existe. Substituir?",
+  "main.cleaner_bridge_title": "Ponte local do Manga Cleaner",
+  "main.cleaner_bridge_delivered": "O roteiro foi enviado ao Manga Cleaner. Confirme a importação na janela dele.",
+  "main.cleaner_bridge_fallback_save": "Não foi possível enviar o roteiro ao Manga Cleaner ({error}).\n\nDeseja salvar uma cópia TXT?",
+  "main.cleaner_bridge_fallback_saved": "O roteiro foi salvo em:\n{path}",
+  "main.cleaner_bridge_txt_saved": "O roteiro do Manga Cleaner foi salvo em:\n{path}",
+  "main.cleaner_bridge_both_success": "O TXT foi salvo em:\n{path}\n\nO roteiro foi enviado ao Manga Cleaner. Confirme a importação na janela dele.",
+  "main.cleaner_bridge_both_partial": "O TXT foi salvo em:\n{path}\n\nFalha ao enviar ao Manga Cleaner: {error}"
 }

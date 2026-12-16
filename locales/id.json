@@ -176,7 +176,7 @@
   "main.view_usage_history": "Lihat riwayat dan token yang dilaporkan penyedia.",
   "meta.language_name": "Bahasa Indonesia",
   "meta.language_name_english": "Indonesian",
-  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
+  "meta.translation_source_sha256": "61c3bc5088b4d2ca58549ac5ebf2ef364ded439c66c55dc606e79eb894f7cda8",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "Tidak dapat mereset ruang kerja saat terjemahan atau pemrosesan batch sedang berjalan.\n\nTunggu hingga proses selesai atau batalkan batch sebelum mereset.",
   "reset.do_you_want_to_purge_the": "Apakah Anda ingin membersihkan proyek saat ini dari memori?\n\nHalaman yang dimuat, sesi terjemahan aktif, dan antrean akan dihapus. File di disk serta kredensial API yang telah dikonfigurasi tetap aman.",
@@ -328,5 +328,18 @@
   "widgets.status_written_to_script": "Ditulis ke naskah terjemahan",
   "locales.invalid.title": "Bahasa antarmuka tidak tersedia",
   "locales.invalid.body": "Katalog antarmuka {language} yang dipilih tidak dapat diverifikasi ({reason}). Bahasa Inggris akan digunakan untuk sesi ini.",
-  "locales.invalid.instructions": "Dari folder proyek, perbarui locales/{language}.json menggunakan locales/en.json. Perbaiki kesalahan pemeriksa terlebih dahulu: hapus kunci usang yang dilaporkan sebagai 'not in en.json' dan tambahkan kunci yang hilang. Lalu jalankan:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\nMulai ulang aplikasi setelah verifikasi."
+  "locales.invalid.instructions": "Dari folder proyek, perbarui locales/{language}.json menggunakan locales/en.json. Perbaiki kesalahan pemeriksa terlebih dahulu: hapus kunci usang yang dilaporkan sebagai 'not in en.json' dan tambahkan kunci yang hilang. Lalu jalankan:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\nMulai ulang aplikasi setelah verifikasi.",
+  "export_dialog.manga_cleaner_delivery": "Apa yang harus dilakukan Manga Translate?",
+  "export_dialog.action_both": "Simpan TXT dan kirim",
+  "export_dialog.action_send": "Kirim ke Manga Cleaner",
+  "export_dialog.action_export_txt": "Ekspor TXT saja",
+  "main.export_complete": "Ekspor selesai",
+  "main.replace_existing_export": "File ini sudah ada. Ganti?",
+  "main.cleaner_bridge_title": "Jembatan lokal Manga Cleaner",
+  "main.cleaner_bridge_delivered": "Naskah telah dikirim ke Manga Cleaner. Konfirmasikan impor di jendelanya.",
+  "main.cleaner_bridge_fallback_save": "Naskah tidak dapat dikirim ke Manga Cleaner ({error}).\n\nSimpan salinan TXT saja?",
+  "main.cleaner_bridge_fallback_saved": "Naskah disimpan di:\n{path}",
+  "main.cleaner_bridge_txt_saved": "Naskah Manga Cleaner disimpan di:\n{path}",
+  "main.cleaner_bridge_both_success": "TXT disimpan di:\n{path}\n\nNaskah telah dikirim ke Manga Cleaner. Konfirmasikan impor di jendelanya.",
+  "main.cleaner_bridge_both_partial": "TXT disimpan di:\n{path}\n\nPengiriman ke Manga Cleaner gagal: {error}"
 }

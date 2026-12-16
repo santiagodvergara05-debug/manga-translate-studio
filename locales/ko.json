@@ -176,7 +176,7 @@
   "main.view_usage_history": "제공업체 사용 기록과 보고된 토큰 수를 확인합니다.",
   "meta.language_name": "한국어",
   "meta.language_name_english": "Korean",
-  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
+  "meta.translation_source_sha256": "61c3bc5088b4d2ca58549ac5ebf2ef364ded439c66c55dc606e79eb894f7cda8",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "번역 또는 일괄 처리가 진행 중일 때는 작업 공간을 초기화할 수 없습니다.\n\n초기화하기 전에 처리가 완료될 때까지 기다리거나 일괄 작업을 취소하세요.",
   "reset.do_you_want_to_purge_the": "현재 프로젝트를 메모리에서 비우시겠습니까?\n\n불러온 페이지, 활성 번역 세션 및 대기열이 지워집니다. 디스크의 파일과 설정된 API 자격 증명은 그대로 유지됩니다.",
@@ -328,5 +328,18 @@
   "widgets.status_written_to_script": "번역 스크립트에 기록됨",
   "locales.invalid.title": "인터페이스 언어를 사용할 수 없음",
   "locales.invalid.body": "선택한 {language} 인터페이스 카탈로그를 검증할 수 없습니다({reason}). 이번 세션에서는 영어가 사용됩니다.",
-  "locales.invalid.instructions": "프로젝트 폴더에서 locales/en.json을 기준으로 locales/{language}.json을 업데이트하세요. 먼저 검사기 오류를 수정합니다. 'not in en.json'으로 보고된 오래된 키를 제거하고 누락된 키를 추가한 뒤 다음 명령을 실행하세요:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\n검증 후 앱을 다시 시작하세요."
+  "locales.invalid.instructions": "프로젝트 폴더에서 locales/en.json을 기준으로 locales/{language}.json을 업데이트하세요. 먼저 검사기 오류를 수정합니다. 'not in en.json'으로 보고된 오래된 키를 제거하고 누락된 키를 추가한 뒤 다음 명령을 실행하세요:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\n검증 후 앱을 다시 시작하세요.",
+  "export_dialog.manga_cleaner_delivery": "Manga Translate에서 무엇을 할까요?",
+  "export_dialog.action_both": "TXT 저장 후 전송",
+  "export_dialog.action_send": "Manga Cleaner로 전송",
+  "export_dialog.action_export_txt": "TXT만 내보내기",
+  "main.export_complete": "내보내기 완료",
+  "main.replace_existing_export": "이 파일이 이미 있습니다. 바꿀까요?",
+  "main.cleaner_bridge_title": "Manga Cleaner 로컬 연결",
+  "main.cleaner_bridge_delivered": "스크립트를 Manga Cleaner로 전송했습니다. 해당 창에서 가져오기를 확인하세요.",
+  "main.cleaner_bridge_fallback_save": "Manga Cleaner로 스크립트를 전송하지 못했습니다 ({error}).\n\n대신 TXT 사본을 저장할까요?",
+  "main.cleaner_bridge_fallback_saved": "스크립트 저장 위치:\n{path}",
+  "main.cleaner_bridge_txt_saved": "Manga Cleaner 스크립트 저장 위치:\n{path}",
+  "main.cleaner_bridge_both_success": "TXT 저장 위치:\n{path}\n\n스크립트를 Manga Cleaner로 전송했습니다. 해당 창에서 가져오기를 확인하세요.",
+  "main.cleaner_bridge_both_partial": "TXT 저장 위치:\n{path}\n\nManga Cleaner 전송 실패: {error}"
 }

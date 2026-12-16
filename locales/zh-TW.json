@@ -176,7 +176,7 @@
   "main.view_usage_history": "查看供應商使用記錄及其回報的權杖數。",
   "meta.language_name": "繁體中文",
   "meta.language_name_english": "Chinese (Traditional)",
-  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
+  "meta.translation_source_sha256": "61c3bc5088b4d2ca58549ac5ebf2ef364ded439c66c55dc606e79eb894f7cda8",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "翻譯或批次處理正在進行中，無法重設工作區。\n\n請等待處理完成或先取消批次任務後再重設。",
   "reset.do_you_want_to_purge_the": "確定要從記憶體中清空目前專案嗎？\n\n已載入的頁面、啟用中的翻譯工作階段和佇列將被清除。磁碟上的檔案以及已設定的 API 憑證將保持完好。",
@@ -328,5 +328,18 @@
   "widgets.status_written_to_script": "已寫入翻譯腳本",
   "locales.invalid.title": "介面語言無法使用",
   "locales.invalid.body": "所選的 {language} 介面語言目錄未能通過驗證（{reason}）。本次工作階段將改用英文。",
-  "locales.invalid.instructions": "請在專案資料夾中對照 locales/en.json 更新 locales/{language}.json。先修正檢查器錯誤：刪除提示為 'not in en.json' 的過時鍵，並補齊遺漏的鍵。隨後執行：\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\n驗證完成後重新啟動應用程式。"
+  "locales.invalid.instructions": "請在專案資料夾中對照 locales/en.json 更新 locales/{language}.json。先修正檢查器錯誤：刪除提示為 'not in en.json' 的過時鍵，並補齊遺漏的鍵。隨後執行：\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\n驗證完成後重新啟動應用程式。",
+  "export_dialog.manga_cleaner_delivery": "Manga Translate 要執行什麼操作？",
+  "export_dialog.action_both": "儲存 TXT 並傳送",
+  "export_dialog.action_send": "傳送至 Manga Cleaner",
+  "export_dialog.action_export_txt": "僅匯出 TXT",
+  "main.export_complete": "匯出完成",
+  "main.replace_existing_export": "此檔案已存在。是否取代？",
+  "main.cleaner_bridge_title": "Manga Cleaner 本機連線",
+  "main.cleaner_bridge_delivered": "指令碼已傳送至 Manga Cleaner。請在其視窗中確認匯入。",
+  "main.cleaner_bridge_fallback_save": "無法將指令碼傳送至 Manga Cleaner（{error}）。\n\n是否改為儲存 TXT 副本？",
+  "main.cleaner_bridge_fallback_saved": "指令碼已儲存至：\n{path}",
+  "main.cleaner_bridge_txt_saved": "Manga Cleaner 指令碼已儲存至：\n{path}",
+  "main.cleaner_bridge_both_success": "TXT 已儲存至：\n{path}\n\n指令碼已傳送至 Manga Cleaner。請在其視窗中確認匯入。",
+  "main.cleaner_bridge_both_partial": "TXT 已儲存至：\n{path}\n\n傳送至 Manga Cleaner 失敗：{error}"
 }

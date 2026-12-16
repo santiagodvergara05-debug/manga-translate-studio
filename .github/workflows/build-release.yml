@@ -2,12 +2,18 @@ name: Build Windows Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-windows:
@@ -18,11 +24,29 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.13
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.13'
           cache: pip
+
+      - name: Determine release version
+        id: version
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $version = (python -c "from src.utils.config import Config; print(Config.VERSION)").Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^(\d+\.\d+\.\d+)(?:\s+v(\d+))?$') {
+            throw "Unsupported Config.VERSION: $version"
+          }
+          $tag = "v$($Matches[1])"
+          if ($Matches[2]) { $tag += "-v$($Matches[2])" }
+          if ($env:REF_TYPE -eq 'tag' -and $env:REF_NAME -ne $tag) {
+            throw "Tag $env:REF_NAME does not match application version $tag"
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
 
       - name: Install application and build dependencies
         run: |
@@ -33,62 +57,71 @@ jobs:
       - name: Build and validate application distribution
         run: python build_exe.py
 
-      - name: Set package version
-        id: version
+      - name: Install RAR
+        shell: pwsh
+        run: |
+          choco install winrar --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "WinRAR installation failed" }
+          $rar = Join-Path $env:ProgramFiles 'WinRAR\Rar.exe'
+          if (-not (Test-Path -LiteralPath $rar)) { throw "Rar.exe not found" }
+          "RAR_EXE=$rar" >> $env:GITHUB_ENV
+
+      - name: Package and verify RAR
         shell: pwsh
         env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
-          if ($env:REF_TYPE -eq 'tag') {
-            "package_version=$env:REF_NAME" >> $env:GITHUB_OUTPUT
-          } else {
-            "package_version=manual-$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_OUTPUT
+          if (-not (Test-Path -LiteralPath 'dist/MangaTranslate/MangaTranslate.exe')) {
+            throw "Application distribution not found"
           }
-
-      - name: Package complete application folder as ZIP
-        shell: pwsh
-        env:
-          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
-        run: |
-          $env:ARCHIVE_NAME = "MangaTranslate-$env:PACKAGE_VERSION-Windows.zip"
-          @'
-          import os
-          from pathlib import Path
-          from zipfile import ZIP_DEFLATED, ZipFile
-
-          folder = Path("dist/MangaTranslate")
-          if not folder.is_dir():
-              raise SystemExit(f"Build output folder not found: {folder}")
-
-          archive_path = Path(os.environ["ARCHIVE_NAME"])
-          entries = sorted(folder.rglob("*"))
-          with ZipFile(archive_path, "w", ZIP_DEFLATED, compresslevel=9) as archive:
-              for path in entries:
-                  archive_name = path.relative_to(folder.parent).as_posix()
-                  if path.is_dir():
-                      if not any(path.iterdir()):
-                          archive.writestr(archive_name + "/", "")
-                  else:
-                      archive.write(path, archive_name)
-
-          if archive_path.stat().st_size == 0:
-              raise SystemExit("The generated ZIP is empty")
-          print(f"Created {archive_path} ({archive_path.stat().st_size} bytes)")
-          '@ | python -
+          $archive = Join-Path $env:GITHUB_WORKSPACE "MangaTranslate-$env:RELEASE_TAG-Windows.rar"
+          Push-Location dist
+          try {
+            & $env:RAR_EXE a -r -m5 $archive MangaTranslate
+            if ($LASTEXITCODE -ne 0) { throw "RAR compression failed" }
+          } finally {
+            Pop-Location
+          }
+          & $env:RAR_EXE t $archive
+          if ($LASTEXITCODE -ne 0) { throw "RAR verification failed" }
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MangaTranslate-${{ steps.version.outputs.package_version }}-Windows
-          path: MangaTranslate-${{ steps.version.outputs.package_version }}-Windows.zip
+          name: MangaTranslate-${{ steps.version.outputs.tag }}-Windows
+          path: MangaTranslate-${{ steps.version.outputs.tag }}-Windows.rar
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish GitHub release asset
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          name: Manga Translate Studio ${{ github.ref_name }}
-          generate_release_notes: true
-          files: MangaTranslate-${{ steps.version.outputs.package_version }}-Windows.zip
+      - name: Prepare GitHub release draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          $state = gh api "repos/$env:GH_REPO/releases" --paginate --jq ".[] | select(.tag_name == `"$env:RELEASE_TAG`") | .draft"
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect releases" }
+          if ($state -eq 'false') {
+            Write-Host "Release $env:RELEASE_TAG is already published. Leaving it unchanged."
+            exit 0
+          }
+          if ($env:REF_TYPE -ne 'tag') {
+            $existingTag = git ls-remote --tags origin "refs/tags/$env:RELEASE_TAG"
+            if ($LASTEXITCODE -ne 0) { throw "Could not inspect tags" }
+            if ($existingTag) {
+              Write-Host "Tag $env:RELEASE_TAG already exists. Use the tag workflow to rebuild it."
+              exit 0
+            }
+          }
+          $archive = "MangaTranslate-$env:RELEASE_TAG-Windows.rar"
+          if ($state -eq 'true') {
+            gh release edit $env:RELEASE_TAG --draft --target $env:GITHUB_SHA --title "Manga Translate Studio $env:RELEASE_TAG"
+            if ($LASTEXITCODE -ne 0) { throw "Could not update release draft" }
+            gh release upload $env:RELEASE_TAG $archive --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not upload RAR" }
+          } else {
+            gh release create $env:RELEASE_TAG $archive --draft --target $env:GITHUB_SHA --title "Manga Translate Studio $env:RELEASE_TAG" --generate-notes
+            if ($LASTEXITCODE -ne 0) { throw "Could not create release draft" }
+          }

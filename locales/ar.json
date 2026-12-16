@@ -176,7 +176,7 @@
   "main.view_usage_history": "عرض سجل استخدام المزوّدين وأعداد الرموز التي أبلغوا عنها.",
   "meta.language_name": "العربية",
   "meta.language_name_english": "Arabic",
-  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
+  "meta.translation_source_sha256": "61c3bc5088b4d2ca58549ac5ebf2ef364ded439c66c55dc606e79eb894f7cda8",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "لا يمكن إعادة تعيين مساحة العمل أثناء تشغيل الترجمة أو المعالجة بالدفعات.\n\nيرجى انتظار انتهاء المعالجة أو إلغاء الدفعة قبل إعادة التعيين.",
   "reset.do_you_want_to_purge_the": "هل تريد تفريغ المشروع الحالي من الذاكرة؟\n\nسيتم مسح الصفحات المحمّلة وجلسات الترجمة النشطة وقوائم الانتظار. ستبقى الملفات على القرص وبيانات اعتماد API المضبوطة سليمة.",
@@ -328,5 +328,18 @@
   "widgets.status_written_to_script": "مكتوبة في نص الترجمة",
   "locales.invalid.title": "لغة الواجهة غير متاحة",
   "locales.invalid.body": "تعذّر التحقق من كتالوج الواجهة المحدد {language} ({reason}). سيتم الرجوع إلى اللغة الإنجليزية لهذه الجلسة.",
-  "locales.invalid.instructions": "من مجلد المشروع، حدّث locales/{language}.json باستخدام locales/en.json. أصلح أخطاء المدقق أولاً: احذف المفاتيح القديمة المُبلغ عنها كـ 'not in en.json' وأضف المفاتيح المفقودة. ثم نفّذ:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\nأعد تشغيل التطبيق بعد التحقق."
+  "locales.invalid.instructions": "من مجلد المشروع، حدّث locales/{language}.json باستخدام locales/en.json. أصلح أخطاء المدقق أولاً: احذف المفاتيح القديمة المُبلغ عنها كـ 'not in en.json' وأضف المفاتيح المفقودة. ثم نفّذ:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\nأعد تشغيل التطبيق بعد التحقق.",
+  "export_dialog.manga_cleaner_delivery": "ماذا تريد من Manga Translate أن يفعل؟",
+  "export_dialog.action_both": "حفظ TXT وإرساله",
+  "export_dialog.action_send": "الإرسال إلى Manga Cleaner",
+  "export_dialog.action_export_txt": "تصدير TXT فقط",
+  "main.export_complete": "اكتمل التصدير",
+  "main.replace_existing_export": "هذا الملف موجود بالفعل. هل تريد استبداله؟",
+  "main.cleaner_bridge_title": "الربط المحلي مع Manga Cleaner",
+  "main.cleaner_bridge_delivered": "تم إرسال النص إلى Manga Cleaner. أكد الاستيراد في نافذته.",
+  "main.cleaner_bridge_fallback_save": "تعذر إرسال النص إلى Manga Cleaner ({error}).\n\nهل تريد حفظ نسخة TXT بدلاً من ذلك؟",
+  "main.cleaner_bridge_fallback_saved": "تم حفظ النص في:\n{path}",
+  "main.cleaner_bridge_txt_saved": "تم حفظ نص Manga Cleaner في:\n{path}",
+  "main.cleaner_bridge_both_success": "تم حفظ TXT في:\n{path}\n\nتم إرسال النص إلى Manga Cleaner. أكد الاستيراد في نافذته.",
+  "main.cleaner_bridge_both_partial": "تم حفظ TXT في:\n{path}\n\nفشل الإرسال إلى Manga Cleaner: {error}"
 }

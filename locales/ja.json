@@ -176,7 +176,7 @@
   "main.view_usage_history": "プロバイダーの使用履歴と報告されたトークン数を表示します。",
   "meta.language_name": "日本語",
   "meta.language_name_english": "Japanese",
-  "meta.translation_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
+  "meta.translation_source_sha256": "61c3bc5088b4d2ca58549ac5ebf2ef364ded439c66c55dc606e79eb894f7cda8",
   "meta.translation_status": "Verified and approved for use in Manga Translate Studio",
   "reset.cannot_reset_workspace_while_translation": "翻訳または一括処理の実行中はワークスペースをリセットできません。\n\n処理が完了するまで待つか、一括処理を中止してからリセットしてください。",
   "reset.do_you_want_to_purge_the": "現在のプロジェクトをメモリから消去しますか？\n\n読み込まれたページ、実行中の翻訳セッション、キューがクリアされます。ディスク上のファイルと設定済みの API 認証情報はそのまま保持されます。",
@@ -328,5 +328,18 @@
   "widgets.status_written_to_script": "翻訳スクリプトへ書き込み済み",
   "locales.invalid.title": "インターフェース言語を利用できません",
   "locales.invalid.body": "選択された {language} インターフェースカタログを検証できませんでした（{reason}）。このセッションでは英語にフォールバックします。",
-  "locales.invalid.instructions": "プロジェクトフォルダ内で、locales/en.json を基準に locales/{language}.json を更新してください。まずチェッカーのエラーを修正します。「not in en.json」と報告された不要なキーを削除し、不足しているキーを追加したうえで次を実行してください:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\n検証後にアプリケーションを再起動してください。"
+  "locales.invalid.instructions": "プロジェクトフォルダ内で、locales/en.json を基準に locales/{language}.json を更新してください。まずチェッカーのエラーを修正します。「not in en.json」と報告された不要なキーを削除し、不足しているキーを追加したうえで次を実行してください:\npython tools/check_locales.py --approve locales/{language}.json\npython tools/check_locales.py --release\n検証後にアプリケーションを再起動してください。",
+  "export_dialog.manga_cleaner_delivery": "Manga Translate の処理を選択してください",
+  "export_dialog.action_both": "TXT を保存して送信",
+  "export_dialog.action_send": "Manga Cleaner に送信",
+  "export_dialog.action_export_txt": "TXT のみエクスポート",
+  "main.export_complete": "エクスポート完了",
+  "main.replace_existing_export": "このファイルは既に存在します。置き換えますか？",
+  "main.cleaner_bridge_title": "Manga Cleaner ローカル連携",
+  "main.cleaner_bridge_delivered": "スクリプトを Manga Cleaner に送信しました。そちらの画面で読み込みを確認してください。",
+  "main.cleaner_bridge_fallback_save": "Manga Cleaner にスクリプトを送信できませんでした（{error}）。\n\n代わりに TXT のコピーを保存しますか？",
+  "main.cleaner_bridge_fallback_saved": "スクリプトの保存先：\n{path}",
+  "main.cleaner_bridge_txt_saved": "Manga Cleaner スクリプトの保存先：\n{path}",
+  "main.cleaner_bridge_both_success": "TXT の保存先：\n{path}\n\nスクリプトを Manga Cleaner に送信しました。そちらの画面で読み込みを確認してください。",
+  "main.cleaner_bridge_both_partial": "TXT の保存先：\n{path}\n\nManga Cleaner への送信に失敗しました：{error}"
 }

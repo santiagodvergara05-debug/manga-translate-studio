@@ -14,49 +14,49 @@
       "english_name": "Portuguese (Brazil)",
       "native_name": "Português (Brasil)",
       "verified_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
-      "catalog_sha256": "a528f4fe17349ac310788be4d1398c31e89daaacc69918464238c6f43f024d86"
+      "catalog_sha256": "2d659622cf771bf79967e70c6245d97ad7d0c9d0bb31f4b85079915ef65e9c0a"
     },
     "fr": {
       "english_name": "French",
       "native_name": "Français",
       "verified_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
-      "catalog_sha256": "bcf88e46084f3aadad1998051cbeed5b9b2476110851fe61c7be4fa684dce499"
+      "catalog_sha256": "110a5a895befa7d3d9d52256da12d47ee277f6ac51cb58e591d6d89dbf0cb014"
     },
     "zh-CN": {
       "english_name": "Chinese (Simplified)",
       "native_name": "简体中文",
       "verified_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
-      "catalog_sha256": "851d3459bfcda06f6bfd130b3bcf4e5c3758c05cc34ee7d492634c7c61be7d52"
+      "catalog_sha256": "77e2788142917bfe05811e1a964571160a1fd2a1b64c33bbe95582d4ecb75a86"
     },
     "zh-TW": {
       "english_name": "Chinese (Traditional)",
       "native_name": "繁體中文",
       "verified_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
-      "catalog_sha256": "23fe49a973bb38e01ac18488d3fad5c17860bbb0ce2333f4494aa1618c73939d"
+      "catalog_sha256": "26034db59c10a5cba4783f0b06b142a7a8f32a19d7d88e19bc120f51ee1e13cd"
     },
     "ko": {
       "english_name": "Korean",
       "native_name": "한국어",
       "verified_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
-      "catalog_sha256": "2100f9751cd58bc365c2d2c537b591c7070676d392fa04bcb92affd04e10d3fb"
+      "catalog_sha256": "b6a44a42a754f511a8e3a6f2252e2fe0455011edd5a2d61572a8e1e67d41f215"
     },
     "ja": {
       "english_name": "Japanese",
       "native_name": "日本語",
       "verified_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
-      "catalog_sha256": "6d5d92a42c42e59bb008c057296847f7560c41f14b4fe7e2ef52264f840e0f5c"
+      "catalog_sha256": "4d9ad63c7fc155c97533e0b0c861937588ea85f560aeb5dd1fff9c1cb07fc905"
     },
     "id": {
       "english_name": "Indonesian",
       "native_name": "Bahasa Indonesia",
       "verified_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
-      "catalog_sha256": "5479bd36093dc47fbd2d0441b4798484d3bca2682be8c560794f08effa3b6d07"
+      "catalog_sha256": "63b04b0892766e26740b4f3823acb5460e02e28e98617c0aa59c3f6f6ff3c856"
     },
     "ar": {
       "english_name": "Arabic",
       "native_name": "العربية",
       "verified_source_sha256": "dd5e874c643983b2f491560bb49eed398f8c6337d9cff9348a6df9f19d550a10",
-      "catalog_sha256": "a09d092e64e0ba17d53ad9fffec53a7b6068ad22647b350234602802d2cee149"
+      "catalog_sha256": "13ea16fb888bb6f2269d9452ab6b9a836faaf69bb92758b756a58c4d67fe7216"
     }
   },
   "schema_version": 1,
