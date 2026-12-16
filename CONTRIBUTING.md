@@ -28,6 +28,8 @@ python build_exe.py
 
 Distribute the complete `dist/MangaTranslate/` directory, not only `MangaTranslate.exe`; `MangaTranslate_Data/` contains required dependencies and resources. Keep persistent user data outside the bundled runtime directory. Do not commit build outputs or runtime data.
 
+GitHub Actions can also build the Windows distribution. Run **Build Windows Release** manually to download a test ZIP from the workflow artifacts. Pushing a version tag such as `v1.7.2` builds the same ZIP and attaches it to a GitHub release.
+
 ## Code of conduct
 
 Be respectful and constructive. Discuss code and technical choices without attacking people. Harassment, personal attacks, and sharing private information without permission are not acceptable. Maintainers may take action when behavior harms the community.

@@ -1,0 +1,94 @@
+name: Build Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows distribution
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Install application and build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pyinstaller==6.22.3
+
+      - name: Build and validate application distribution
+        run: python build_exe.py
+
+      - name: Set package version
+        id: version
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ($env:REF_TYPE -eq 'tag') {
+            "package_version=$env:REF_NAME" >> $env:GITHUB_OUTPUT
+          } else {
+            "package_version=manual-$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Package complete application folder as ZIP
+        shell: pwsh
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
+        run: |
+          $env:ARCHIVE_NAME = "MangaTranslate-$env:PACKAGE_VERSION-Windows.zip"
+          @'
+          import os
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          folder = Path("dist/MangaTranslate")
+          if not folder.is_dir():
+              raise SystemExit(f"Build output folder not found: {folder}")
+
+          archive_path = Path(os.environ["ARCHIVE_NAME"])
+          entries = sorted(folder.rglob("*"))
+          with ZipFile(archive_path, "w", ZIP_DEFLATED, compresslevel=9) as archive:
+              for path in entries:
+                  archive_name = path.relative_to(folder.parent).as_posix()
+                  if path.is_dir():
+                      if not any(path.iterdir()):
+                          archive.writestr(archive_name + "/", "")
+                  else:
+                      archive.write(path, archive_name)
+
+          if archive_path.stat().st_size == 0:
+              raise SystemExit("The generated ZIP is empty")
+          print(f"Created {archive_path} ({archive_path.stat().st_size} bytes)")
+          '@ | python -
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MangaTranslate-${{ steps.version.outputs.package_version }}-Windows
+          path: MangaTranslate-${{ steps.version.outputs.package_version }}-Windows.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Manga Translate Studio ${{ github.ref_name }}
+          generate_release_notes: true
+          files: MangaTranslate-${{ steps.version.outputs.package_version }}-Windows.zip

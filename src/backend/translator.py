@@ -9,7 +9,7 @@ parsing and persistence live in ``translation_script.py``.
 import os
 import re
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QMessageBox, QComboBox, QLineEdit, QScrollArea,
@@ -33,6 +33,58 @@ from src.backend.languages import (
     is_asian_source,
 )
 from src.utils.i18n import tr, get_user_setting, save_user_setting
+
+
+class TranslationCardsScrollArea(QScrollArea):
+    """Allow dragging the translation cards in reading mode."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.reading_drag_enabled = False
+        self._drag_y = None
+        self._drag_scroll = 0
+
+    def set_reading_drag_enabled(self, enabled: bool):
+        self.reading_drag_enabled = bool(enabled)
+        if not enabled:
+            self._finish_drag()
+
+    def _finish_drag(self):
+        if getattr(self, "_drag_y", None) is not None:
+            self._drag_y = None
+            self.viewport().unsetCursor()
+
+    def mousePressEvent(self, event):
+        if self.reading_drag_enabled and event.button() == Qt.MouseButton.LeftButton:
+            self._drag_y = event.globalPosition().y()
+            self._drag_scroll = self.verticalScrollBar().value()
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag_y is not None:
+            if event.buttons() & Qt.MouseButton.LeftButton:
+                self.verticalScrollBar().setValue(
+                    self._drag_scroll + round(self._drag_y - event.globalPosition().y())
+                )
+                event.accept()
+                return
+            self._finish_drag()
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._drag_y is not None and event.button() == Qt.MouseButton.LeftButton:
+            self._finish_drag()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def viewportEvent(self, event):
+        if event.type() in (QEvent.Type.UngrabMouse, QEvent.Type.Hide):
+            self._finish_drag()
+        return super().viewportEvent(event)
 
 
 # /////////////////////////////////#
@@ -533,6 +585,8 @@ class TranslatorPanel(QWidget):
     def _apply_reading_mode_to_cards(self):
         """Show direct translations and notes while hiding source and variant editors."""
         reading = self.reading_mode and not self.is_extraction_mode
+        if hasattr(self, "scroll"):
+            self.scroll.set_reading_drag_enabled(reading)
         if hasattr(self, "btn_add_bubble"):
             self.btn_add_bubble.setVisible(not self.is_extraction_mode and not reading)
         for card in self.current_bubbles_widgets:
@@ -836,7 +890,7 @@ class TranslatorPanel(QWidget):
         row_ent_head.addWidget(self.btn_add_bubble)
         lay.addLayout(row_ent_head)
 
-        self.scroll = QScrollArea()
+        self.scroll = TranslationCardsScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setStyleSheet(f"background: {Config.COLOR_BG}; border: 1px solid #2a2a32; border-radius: 4px;")
         self.bubble_container = QWidget()
