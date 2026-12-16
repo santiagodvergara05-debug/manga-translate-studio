@@ -38,7 +38,6 @@ class ExportDialog(NonMaximizableDialog):
             ("manga_cleaner", tr("export_dialog.format_manga_cleaner")),
             ("plain_text", tr("export_dialog.format_plain_text")),
             ("docx", tr("export_dialog.format_word")),
-            ("pdf", tr("export_dialog.format_pdf_coming_soon")),
         )
         for key, label in formats:
             button = QPushButton(label)
@@ -56,7 +55,6 @@ class ExportDialog(NonMaximizableDialog):
             tr("export_dialog.manga_cleaner_requires_translation")
             if not has_translations else ""
         )
-        self.format_buttons["pdf"].setEnabled(False)
         if self.extraction_mode:
             self.format_buttons["manga_cleaner"].setEnabled(False)
             self.format_buttons["manga_cleaner"].setToolTip(
@@ -69,7 +67,10 @@ class ExportDialog(NonMaximizableDialog):
         self.original_radio = QRadioButton(tr("export_dialog.original"))
         self.translation_radio = QRadioButton(tr("export_dialog.translation"))
         self.both_radio = QRadioButton(tr("export_dialog.both"))
-        self.both_radio.setChecked(True)
+        if has_translations:
+            self.both_radio.setChecked(True)
+        else:
+            self.original_radio.setChecked(True)
         self.extracted_text_label = QLabel(tr("export_dialog.extracted_text"))
         self.extracted_text_label.hide()
         self.translation_radio.setEnabled(has_translations)
@@ -148,8 +149,6 @@ class ExportDialog(NonMaximizableDialog):
         self.filename_preview.setStyleSheet(f"color: {Config.COLOR_TEXT_DIM}; font-style: italic;")
         layout.addWidget(self.filename_preview)
 
-        self.pdf_notice = QLabel(tr("export_dialog.pdf_available_later"))
-        layout.addWidget(self.pdf_notice)
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         self.save_button = buttons.button(QDialogButtonBox.Save)
         self.save_button.setText(tr("export_dialog.save"))

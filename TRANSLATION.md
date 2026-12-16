@@ -24,7 +24,7 @@ These are interface languages. The source and target languages used to translate
 ## How to add or change interface text
 
 1. Add a stable key and a non-empty English value to `locales/en.json`.
-2. Request visible text in code through `tr()` or `tr_label()`; do not hard-code UI messages. Keep IDs, enum values, model/provider names, paths, file formats, shortcuts, and values used by program logic unchanged. For translated labels backed by stable IDs, store the ID as item data and read it with `currentData()`.
+2. Request visible text through `tr()`. Keep IDs, enum values, model/provider names, paths, file formats, shortcuts, and values used by program logic unchanged. For translated labels backed by stable IDs, store the ID as item data and read it with `currentData()`.
 3. Use named placeholders such as `{path}` or `{count}` and preserve the same names in every catalog. Keep required HTML, literal tokens, file formats, and shortcut keys intact.
 4. Update the translated catalogs either manually or with an LLM. For the LLM workflow, select and copy the complete contents of `locales/en.json` (or attach that file), ask the model to translate the values into the target language, and request one complete JSON catalog for the target locale code, such as `pt-BR.json`. Save the result as `locales/<code>.json`. This workflow is allowed; the key verifier is provided in part to catch missing, extra, or malformed keys and placeholders in generated catalogs. New strings may temporarily retain the English source value, but should be localized when a fluent contributor is available.
 5. Approve and verify catalogs from the repository root:
@@ -80,7 +80,7 @@ The 1.7.0 catalog cleanup removed 65 source keys with no references in the curre
 
 ### Code and catalog
 
-- [ ] New or changed user-visible strings use `tr()` or `tr_label()` and have a non-empty source value in `locales/en.json`.
+- [ ] New or changed user-visible strings use `tr()` and have a non-empty source value in `locales/en.json`.
 - [ ] Internal IDs and logic values remain stable; named placeholders and required markup/tokens match the English source.
 - [ ] Each catalog has correct native and English display names and is listed in `locales/index.json` through the approval tool.
 - [ ] Run `python tools/check_locales.py --release` successfully before packaging.

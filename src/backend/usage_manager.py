@@ -9,6 +9,7 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 
 from src.backend.credential_manager import CredentialManager
+from src.utils.logger import logger
 from src.utils.paths import Paths
 
 
@@ -41,7 +42,7 @@ class UsageManager:
                 data = json.load(stream)
             self._json_cache[path] = (signature, data)
             return data
-        except (FileNotFoundError, OSError, json.JSONDecodeError):
+        except (OSError, ValueError):
             self._json_cache.pop(path, None)
             return default
 
@@ -77,7 +78,7 @@ class UsageManager:
     def _nonnegative_int(value) -> int:
         try:
             return max(0, int(value or 0))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return 0
 
     def set_gemini_rpd(
@@ -96,7 +97,7 @@ class UsageManager:
 
         return CredentialManager.access_gemini_rpd(connection_profile_id, model, update)
 
-    def _increment_gemini_rpd_locked(self, connection_profile_id: str, model: str, requests: int):
+    def _increment_gemini_rpd(self, connection_profile_id: str, model: str, requests: int):
         if requests <= 0 or not model:
             return
 
@@ -109,35 +110,43 @@ class UsageManager:
 
     def record_usage(self, provider: str, model: str, usage: dict, connection_profile_id: str = "") -> None:
         usage = usage or {}
+        provider_id = provider.lower()
+        profile_id = connection_profile_id or "legacy"
+        requests = max(1, self._nonnegative_int(usage.get("request_count")))
         event = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "provider": provider.lower(),
-            "connection_profile_id": connection_profile_id or "legacy",
+            "provider": provider_id,
+            "connection_profile_id": profile_id,
             "model": model,
-            "requests": max(1, int(usage.get("request_count", 1) or 1)),
-            "input_tokens": max(0, int(usage.get("prompt_tokens", 0) or 0)),
-            "cached_input_tokens": max(0, int(usage.get("cache_tokens", 0) or 0)),
+            "requests": requests,
+            "input_tokens": self._nonnegative_int(usage.get("prompt_tokens")),
+            "cached_input_tokens": self._nonnegative_int(usage.get("cache_tokens")),
             "cache_reported": "cache_tokens" in usage,
-            "output_tokens": max(0, int(usage.get("output_tokens", 0) or 0)),
-            "thinking_tokens": max(0, int(usage.get("thought_tokens", 0) or 0)),
+            "output_tokens": self._nonnegative_int(usage.get("output_tokens")),
+            "thinking_tokens": self._nonnegative_int(usage.get("thought_tokens")),
             "thinking_reported": "thought_tokens" in usage,
         }
         with self._lock:
-            history = self.load_history()
-            history.append(event)
-            history = history[-MAX_USAGE_HISTORY_RECORDS:]
-            self._atomic_json_write(self.history_path, history)
-            stat = os.stat(self.history_path)
-            self._json_cache[self.history_path] = (
-                (stat.st_mtime_ns, stat.st_size), history
-            )
-            if provider.lower() == "gemini":
-                self._increment_gemini_rpd_locked(
-                    connection_profile_id or "legacy", model, event["requests"]
-                )
+            try:
+                history = self.load_history()
+                history.append(event)
+                self._write_history(history[-MAX_USAGE_HISTORY_RECORDS:])
+            except OSError as error:
+                logger.warning("[USAGE] Could not save usage history: %s", error)
+            if provider_id == "gemini":
+                try:
+                    responses = self._nonnegative_int(usage.get("rpd_request_count"))
+                    self._increment_gemini_rpd(profile_id, model, responses)
+                except (OSError, ValueError) as error:
+                    logger.warning("[USAGE] Could not update Gemini RPD: %s", error)
+
+    def _write_history(self, history: list[dict]):
+        self._atomic_json_write(self.history_path, history)
+        stat = os.stat(self.history_path)
+        self._json_cache[self.history_path] = ((stat.st_mtime_ns, stat.st_size), history)
 
     def load_history(self) -> list[dict]:
-        """Return clean, newest-first-capped usage records without legacy cost fields."""
+        """Return the most recent usage records in chronological order."""
         with self._lock:
             data = self._read_cached_json(self.history_path, [])
             if not isinstance(data, list):
@@ -147,9 +156,7 @@ class UsageManager:
                 for row in data if isinstance(row, dict)
             ][-MAX_USAGE_HISTORY_RECORDS:]
             if cleaned != data:
-                self._atomic_json_write(self.history_path, cleaned)
-                stat = os.stat(self.history_path)
-                self._json_cache[self.history_path] = ((stat.st_mtime_ns, stat.st_size), cleaned)
+                self._write_history(cleaned)
             return cleaned
 
     def clear_history(self):

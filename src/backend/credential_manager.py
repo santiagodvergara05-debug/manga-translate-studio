@@ -68,16 +68,15 @@ class CredentialManager:
             },
         }
         self.data = self.load()
-        changed = self._ensure_connection_profiles()
-        changed = self._ensure_model_catalogs() or changed
+        changed = self._ensure_model_catalogs()
+        changed = self._ensure_connection_profiles() or changed
         if changed:
             self.save()
 
     def _ensure_model_catalogs(self) -> bool:
         """Migrate duplicated per-profile model lists into shared provider catalogs."""
-        catalogs = self.data.get("model_catalogs")
-        if not isinstance(catalogs, dict):
-            catalogs = {}
+        saved_catalogs = self.data.get("model_catalogs")
+        catalogs = copy.deepcopy(saved_catalogs) if isinstance(saved_catalogs, dict) else {}
         if not isinstance(catalogs.get("gemini"), list):
             catalogs["gemini"] = []
         if not isinstance(catalogs.get("openrouter"), list):
@@ -89,60 +88,58 @@ class CredentialManager:
             ollama_catalog["local"] = []
         if not isinstance(ollama_catalog.get("cloud"), list):
             ollama_catalog["cloud"] = []
-        changed = self.data.get("model_catalogs") != catalogs
-
-        def merge(target, values):
-            if not isinstance(values, list):
-                return target
-            for value in values:
-                name = str(value).strip()
-                if name and name not in target:
-                    target.append(name)
-            return target
-
-        for provider_id in ("gemini", "openrouter"):
-            provider_settings = self.data.get(provider_id, {})
-            if isinstance(provider_settings, dict):
-                merge(catalogs[provider_id], provider_settings.get("models_list", []))
-        for provider_id, profile in self.data.get("connection_profiles", {}).items():
-            if not isinstance(profile, dict):
-                continue
-            provider = str(profile.get("provider", "")).lower()
-            credentials = profile.get("credentials", {})
-            if not isinstance(credentials, dict):
-                continue
-            if provider in ("gemini", "openrouter"):
-                merge(catalogs[provider], credentials.get("models_list", []))
-            elif provider == "ollama":
-                lane = "local" if credentials.get("lan_mode", True) else "cloud"
-                merge(ollama_catalog[lane], credentials.get("models_list", []))
-
         catalogs["ollama"] = ollama_catalog
-        self.data["model_catalogs"] = catalogs
+        changed = saved_catalogs != catalogs
+
+        def migrate_list(provider, credentials):
+            if not isinstance(credentials, dict):
+                return False
+            if "models_list" not in credentials:
+                return False
+            models = credentials.pop("models_list")
+            if provider == "ollama":
+                lane = "local" if credentials.get("lan_mode", True) else "cloud"
+                target = ollama_catalog[lane]
+            else:
+                target = catalogs.get(provider)
+            if isinstance(target, list) and isinstance(models, list):
+                seen = {item for item in target if isinstance(item, str)}
+                for model in models:
+                    name = str(model).strip()
+                    if name and name not in seen:
+                        seen.add(name)
+                        target.append(name)
+            return True
+
         for provider_id in ("gemini", "ollama", "openrouter"):
-            provider_settings = self.data.get(provider_id)
-            if isinstance(provider_settings, dict) and "models_list" in provider_settings:
-                provider_settings.pop("models_list", None)
-                changed = True
-        for profile in self.data.get("connection_profiles", {}).values():
-            credentials = profile.get("credentials") if isinstance(profile, dict) else None
-            if isinstance(credentials, dict) and "models_list" in credentials:
-                credentials.pop("models_list", None)
-                changed = True
+            changed = migrate_list(provider_id, self.data.get(provider_id)) or changed
+        profiles = self.data.get("connection_profiles")
+        if isinstance(profiles, dict):
+            for profile in profiles.values():
+                if isinstance(profile, dict):
+                    provider = str(profile.get("provider", "")).lower()
+                    changed = migrate_list(provider, profile.get("credentials")) or changed
+
+        self.data["model_catalogs"] = catalogs
         return changed
 
     def get_model_catalogs(self) -> dict:
         return copy.deepcopy(self.data.get("model_catalogs", {}))
 
-    def save_model_catalogs(self, catalogs: dict):
-        self.data["model_catalogs"] = copy.deepcopy(catalogs)
-
     def _ensure_connection_profiles(self) -> bool:
         """Migrate the current per-provider settings into selectable connection profiles."""
-        profiles = self.data.get("connection_profiles")
-        changed = False
-        if not isinstance(profiles, dict) or not profiles:
-            profiles = {}
+        saved_profiles = self.data.get("connection_profiles")
+        profiles = {}
+        if isinstance(saved_profiles, dict):
+            profiles = {
+                key: profile for key, profile in saved_profiles.items()
+                if isinstance(profile, dict)
+                and isinstance(profile.get("provider"), str)
+                and profile["provider"].strip()
+                and isinstance(profile.get("credentials"), dict)
+            }
+        changed = profiles != saved_profiles
+        if not profiles:
             current_provider = str(self.data.get("provider", "gemini")).lower()
             for provider_id, credentials in self.data.items():
                 if provider_id in {
@@ -171,19 +168,16 @@ class CredentialManager:
                     "provider": provider_id,
                     "credentials": credentials,
                 }
-            self.data["connection_profiles"] = profiles
             changed = True
+        self.data["connection_profiles"] = profiles
 
         active_id = self.data.get("active_connection_profile_id")
         current_provider = str(self.data.get("provider", "gemini")).lower()
-        active = profiles.get(active_id) if isinstance(profiles, dict) else None
-        if not isinstance(active, dict) or not isinstance(active.get("credentials"), dict):
+        if not isinstance(active_id, str) or active_id not in profiles:
             active_id = next(
                 (key for key, profile in profiles.items()
-                 if isinstance(profile, dict)
-                 and profile.get("provider") == current_provider
-                 and isinstance(profile.get("credentials"), dict)),
-                next(iter(profiles), None),
+                 if profile["provider"].strip().lower() == current_provider),
+                next(iter(profiles)),
             )
             changed = True
         if active_id is not None:
@@ -216,7 +210,7 @@ class CredentialManager:
     def get_active_connection_profile_id(self) -> str:
         return str(self.data.get("active_connection_profile_id", ""))
 
-    def save_connection_profiles(self, profiles: dict, active_profile_id: str):
+    def save_connection_profiles(self, profiles: dict, active_profile_id: str, catalogs: dict):
         """Persist profiles and mirror the active connection into the legacy runtime fields."""
         active = profiles.get(active_profile_id) if isinstance(profiles, dict) else None
         if not isinstance(active, dict):
@@ -225,16 +219,22 @@ class CredentialManager:
         credentials = active.get("credentials")
         if not provider_id or not isinstance(credentials, dict):
             raise ValueError("The selected connection profile is incomplete.")
-        self.data["connection_profiles"] = copy.deepcopy(profiles)
-        self.data["active_connection_profile_id"] = active_profile_id
-        self.data["provider"] = provider_id
-        self.data[provider_id] = copy.deepcopy(credentials)
-        self.data[provider_id].pop("models_list", None)
-        for profile in self.data["connection_profiles"].values():
+        saved_profiles = copy.deepcopy(profiles)
+        for profile in saved_profiles.values():
             profile_credentials = profile.get("credentials") if isinstance(profile, dict) else None
             if isinstance(profile_credentials, dict):
                 profile_credentials.pop("models_list", None)
-        self.save()
+
+        with self._config_lock:
+            candidate = copy.deepcopy(self.data)
+            candidate.update({
+                "connection_profiles": saved_profiles,
+                "active_connection_profile_id": active_profile_id,
+                "provider": provider_id,
+                "model_catalogs": copy.deepcopy(catalogs),
+                provider_id: copy.deepcopy(saved_profiles[active_profile_id]["credentials"]),
+            })
+            self._commit_settings(candidate)
 
     @staticmethod
     def new_connection_profile_id() -> str:
@@ -263,25 +263,25 @@ class CredentialManager:
             logger.error(f"[CREDENTIAL_MANAGER] Failed to load config from {self.config_path}: {e}")
             return copy.deepcopy(self.default_config)
 
-    def save(self, payload: dict = None):
-        """
-        Applies updates to memory and writes the complete state to disk.
-        
-        Args:
-            payload (dict, optional): Dictionary containing updated settings.
-        """
+    def save(self, payload: dict | None = None):
+        """Save session preferences and keep the last committed state on failure."""
         try:
             with self._config_lock:
+                candidate = copy.deepcopy(self.data)
                 if payload:
-                    _deep_merge(payload, self.data)
-                current = self._read_config(self.config_path)
-                # Usage writes can arrive after this settings snapshot was loaded.
-                self.data.pop(self._gemini_rpd_key, None)
-                if self._gemini_rpd_key in current:
-                    self.data[self._gemini_rpd_key] = current[self._gemini_rpd_key]
-                self._write_config(self.config_path, self.data)
-        except Exception as e:
+                    _deep_merge(payload, candidate)
+                self._commit_settings(candidate)
+        except (OSError, ValueError) as e:
             logger.error(f"[CREDENTIAL_MANAGER] Failed to write config to {self.config_path}: {e}")
+
+    def _commit_settings(self, candidate: dict):
+        """Write settings under the shared lock before publishing them in memory."""
+        current = self._read_config(self.config_path)
+        candidate.pop(self._gemini_rpd_key, None)
+        if self._gemini_rpd_key in current:
+            candidate[self._gemini_rpd_key] = current[self._gemini_rpd_key]
+        self._write_config(self.config_path, candidate)
+        self.data = candidate
 
     @staticmethod
     def _read_config(path: str) -> dict:
@@ -347,18 +347,3 @@ class CredentialManager:
             default_entry = self.default_config.get(key, {})
             self.data[key] = copy.deepcopy(default_entry)
         return self.data[key]
-
-    def update_provider_credentials(self, provider_name: str, creds: dict):
-        """
-        Updates credentials for a given provider and flushes to disk immediately.
-        
-        Args:
-            provider_name (str): Provider identifier (e.g. 'gemini', 'ollama').
-            creds (dict): Key-value pairs to merge into provider settings.
-        """
-        key = provider_name.lower().strip()
-        if key not in self.data:
-            self.data[key] = {}
-        
-        _deep_merge(creds, self.data[key])
-        self.save()

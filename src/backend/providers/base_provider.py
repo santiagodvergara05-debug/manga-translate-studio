@@ -37,9 +37,10 @@ class TranslationResult:
 
 class DailyQuotaExceeded(Exception):
     """Raised when an API provider completely exhausts its daily request limit (RPD)."""
-    def __init__(self, message: str, request_count: int = 1):
+    def __init__(self, message: str, request_count: int = 1, *, rpd_request_count: int | None = None):
         super().__init__(message)
         self.request_count = max(1, int(request_count))
+        self.rpd_request_count = rpd_request_count
 
 
 class BaseAIProvider(ABC):

@@ -47,11 +47,6 @@ class Paths:
         os.makedirs(cls.TRANSLATIONS, exist_ok=True)
         os.makedirs(cls.PROCESSED, exist_ok=True)
 
-    @classmethod
-    def ensure_directories(cls):
-        """Alias for backward compatibility with external tool integrations."""
-        cls.initialize()
-
 
 # Preemptive initialization on module load
 Paths.initialize()

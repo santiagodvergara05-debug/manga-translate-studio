@@ -119,7 +119,7 @@ Complete checks that apply and report anything that could not be run. Do not cla
 - [ ] Keep the diff focused and understood; remove unintended/dead code.
 - [ ] Include no secrets, private user data, cache files, logs, temporary images, or build artifacts.
 - [ ] Follow the technical-English convention for source comments/docstrings.
-- [ ] Localize all user-visible strings with `tr()` or `tr_label()` and add non-empty English source entries. Follow [TRANSLATION.md](TRANSLATION.md); report structural validation and human review separately.
+- [ ] Localize all user-visible strings with `tr()` and add non-empty English source entries. Follow [TRANSLATION.md](TRANSLATION.md) and report structural validation and human review separately.
 - [ ] Run relevant syntax checks. The full source-level command is:
 
   ```powershell

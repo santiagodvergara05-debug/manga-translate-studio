@@ -1,10 +1,8 @@
-"""Manga Cleaner translation-script generation and synchronization."""
+"""Manga Cleaner translation-script generation."""
 
 import os
 import re
 import unicodedata
-
-from src.utils.logger import logger
 
 
 def normalize_script_text(value: str) -> str:
@@ -52,24 +50,6 @@ class TranslationScriptEngine:
             for idx, path in enumerate(project_paths, start=1)
         ]
         return header + "\n".join(body_blocks) + "\n</translation>\n"
-
-    @staticmethod
-    def sync_full_script_file(script_path: str, project_paths: list, page_dialogues_map: dict):
-        """Update script contents while preserving external header and footer metadata."""
-        old_text = ""
-        if os.path.exists(script_path):
-            try:
-                with open(script_path, "r", encoding="utf-8") as file:
-                    old_text = file.read()
-            except Exception as error:
-                logger.error(f"[SCRIPT_ENGINE] Error reading existing script: {error}")
-
-        content = TranslationScriptEngine.render_full_script(
-            old_text, project_paths, page_dialogues_map
-        )
-        os.makedirs(os.path.dirname(script_path) or ".", exist_ok=True)
-        with open(script_path, "w", encoding="utf-8") as file:
-            file.write(content)
 
     @staticmethod
     def render_full_script(template_text: str, project_paths: list, page_dialogues_map: dict) -> str:

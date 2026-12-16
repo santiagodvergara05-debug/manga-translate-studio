@@ -262,21 +262,7 @@ def get_saved_language():
 
 def save_language(code):
     """Persist the choice ('auto' or a code). Applied on next start."""
-    path = _state["settings_path"]
-    if not path:
-        return False
-    data = _read_settings()
-    data[SETTINGS_KEY] = code
-    try:
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, path)
-        return True
-    except OSError as e:
-        log.warning(f"i18n: could not save language setting: {e}")
-        return False
+    return save_user_settings({SETTINGS_KEY: code})
 
 
 def get_user_setting(key, default=None):
@@ -286,11 +272,16 @@ def get_user_setting(key, default=None):
 
 def save_user_setting(key, value):
     """Persist one setting without overwriting unrelated UI settings."""
+    return save_user_settings({key: value})
+
+
+def save_user_settings(updates):
+    """Persist a group of settings together without overwriting other fields."""
     path = _state["settings_path"]
     if not path:
         return False
     data = _read_settings()
-    data[key] = value
+    data.update(updates)
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         tmp = path + ".tmp"
@@ -299,7 +290,7 @@ def save_user_setting(key, value):
         os.replace(tmp, path)
         return True
     except OSError as e:
-        log.warning(f"i18n: could not save setting '{key}': {e}")
+        log.warning(f"i18n: could not save user settings: {e}")
         return False
 
 
@@ -338,14 +329,6 @@ def available_languages():
 
 def current_language():
     return _state["lang"]
-
-
-def has_english_source_catalog():
-    """Check whether an English source catalog file exists without loading it."""
-    for folder in _unique_folders(_state["bundled_dir"], _state["user_dir"]):
-        if _scan_dir(folder).get(FALLBACK_LANG):
-            return True
-    return False
 
 
 def catalog_warning():
@@ -441,17 +424,4 @@ def tr(key, **kwargs):
                 log.warning(f"i18n: missing key '{key}'")
             text = key
     return _format(text, kwargs)
-
-
-def tr_label(name):
-    """Visible label for an internal ID (tool/category names such as "BRUSH").
-
-    Looks up "label.<id lowercase>"; if there is none, shows the ID unchanged
-    (no warning). The ID itself must stay untouched for logic/dict keys.
-    """
-    key = "label." + str(name).strip().lower()
-    text = _state["catalog"].get(key)
-    if text is None:
-        text = _state["fallback"].get(key)
-    return text if text is not None else str(name)
 

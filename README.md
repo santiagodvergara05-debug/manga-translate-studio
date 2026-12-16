@@ -28,6 +28,7 @@ The packaged application is currently available for **Windows**. Packages for ma
 ## 🖥️ Studio workflow
 
 ![MANGA TRANSLATE STUDIO UI](.github/Ui.png)
+![MANGA TRANSLATE STUDIO UI 2](.github/Ui_2.png)
 
 > **Image note:** The comic panel in this screenshot is included solely to demonstrate the application's interface and translation workflow. The artwork remains the property of its respective rights holders.
 

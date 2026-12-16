@@ -1,8 +1,8 @@
 import os
-from PySide6.QtGui import QPixmap, QPainter, QIcon
+from PySide6.QtGui import QPixmap, QPainter
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
-from PySide6.QtCore import Qt, QByteArray
+from PySide6.QtCore import Qt
 
 app = QApplication([])
 

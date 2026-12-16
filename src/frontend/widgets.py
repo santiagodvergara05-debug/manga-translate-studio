@@ -24,6 +24,7 @@ ASSET_ICON_MAP = {
     "processing": "icon_lock.svg",
     "updating": "icon_updating.svg",
     "ready": "icon_ready.svg",
+    "extracted": "icon_ready.svg",
     "empty": "icon_empty.svg",
     "busy": "icon_busy.svg",
     "safety": "icon_safety.svg",

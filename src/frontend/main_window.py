@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QGraphicsView, QProgressBar, QCheckBox, QDialog,
     QComboBox, QMenu, QSizePolicy, QGridLayout,
 )
-from PySide6.QtCore import Qt, QTimer, QThread
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtNetwork import QLocalSocket
 
@@ -35,7 +35,7 @@ from src.utils.logger import logger
 from src.backend.translator import TranslatorPanel
 from src.backend.translation_script import TranslationScriptEngine
 from src.backend import cleaner_bridge
-from src.backend.exporting import build_export_document
+from src.backend.exporting import atomic_export_path, build_export_document
 from src.backend.exporting.plain_text import render_plain_text
 from src.frontend.export_dialog import ExportDialog
 from src.backend.ai_client import AIClientManager, MultimodalTranslationWorker, RequestPacer
@@ -82,7 +82,6 @@ class MainWindow(QMainWindow):
         
         # Batch Processing Management (AI Inference Queue)
         self.worker_thread = None
-        self.worker = None
         self.is_batching = False
         self.is_paused = False
         self._active_batch_path = None
@@ -101,9 +100,6 @@ class MainWindow(QMainWindow):
         self._job_started_at = None
         self._last_job_duration = None
         self._close_pending = False
-
-        # Viewport navigation state
-        self.is_space_moving = False
 
         # Image sessions & persistent state maps
         self.current_img_path = None
@@ -483,7 +479,7 @@ class MainWindow(QMainWindow):
 
     def on_cancel_batch_clicked(self):
         """Immediately stops the batch queue and prevents remaining pages from dispatching."""
-        if not self.is_batching:
+        if not self.is_batching or self.stop_requested:
             return
 
         self.stop_requested = True
@@ -499,7 +495,7 @@ class MainWindow(QMainWindow):
         self.btn_batch.setText(tr("main.stopping"))
 
         # If no background inference is in flight, finalize immediately
-        if not self.worker_thread or not self.worker_thread.isRunning():
+        if self.worker_thread is None:
             self.finalize_batch_translate()
 
     def on_start_batch_translate(self):
@@ -603,6 +599,9 @@ class MainWindow(QMainWindow):
 
     def step_batch_translate(self):
         """Dispatches the next image inference task in a background QThread."""
+        if not self.is_batching or self.worker_thread is not None:
+            return
+
         if self.stop_requested or not self.batch_queue:
             self.finalize_batch_translate()
             return
@@ -620,19 +619,12 @@ class MainWindow(QMainWindow):
         api_config = self.translator_page.get_active_api_config()
         provider_id = api_config["provider_id"]
 
-        # Keep stable translation rules as the system prefix, and send only page-specific context with the image.
-        if hasattr(self.translator_page, "build_request_prompts"):
-            system_prompt, page_prompt = self.translator_page.build_request_prompts(target_path)
-        else:
-            system_prompt, page_prompt = "", self.translator_page.get_full_prompt()
-
-        estimate_prompt = f"{system_prompt}\n\n{page_prompt}" if system_prompt else page_prompt
-        self.translator_page.update_token_estimate(target_path, estimate_prompt)
+        system_prompt, page_prompt = self.translator_page.build_request_prompts(target_path)
+        self.translator_page.update_token_estimate(target_path, f"{system_prompt}\n\n{page_prompt}")
         if not self.translator_page.is_extraction_mode:
             self.translator_page.pending_language_pairs[target_path] = self.translator_page.current_language_pair()
 
-        self.worker_thread = QThread()
-        self.worker = MultimodalTranslationWorker(
+        self.worker_thread = MultimodalTranslationWorker(
             image_path=target_path,
             full_prompt=page_prompt,
             provider=provider_id,
@@ -647,13 +639,9 @@ class MainWindow(QMainWindow):
             request_pacing=api_config["request_pacing"],
             response_mode=self.translator_page.response_mode,
         )
-        self.worker.moveToThread(self.worker_thread)
-        self.worker_thread.started.connect(self.worker.run)
-        self.worker.finished.connect(self.on_batch_page_finished)
-        self.worker.error.connect(self.on_batch_page_error)
-        self.worker.request_started.connect(self._on_request_started)
-        self.worker_thread.finished.connect(self.worker.deleteLater)
-        self.worker_thread.finished.connect(self.worker_thread.deleteLater)
+        self.worker_thread.result_ready.connect(self.on_batch_page_finished)
+        self.worker_thread.error.connect(self.on_batch_page_error)
+        self.worker_thread.request_started.connect(self._on_request_started)
         self.translator_page.show_inference_status(
             target_path,
             self.completed_batch_tasks + 1,
@@ -661,14 +649,18 @@ class MainWindow(QMainWindow):
         )
         self.worker_thread.start()
 
+    def _release_batch_worker(self):
+        """Wait for the completed request to release its credentials before dispatching again."""
+        worker = self.worker_thread
+        if worker is not None:
+            worker.wait()
+            worker.deleteLater()
+            self.worker_thread = None
+
     def on_batch_page_finished(self, path: str, result: TranslationResult):
         """Processes background inference results and transitions page state."""
-        provider_id = getattr(self.worker, "provider", None)
-        # Gracefully release background thread handle
-        if self.worker_thread:
-            self.worker_thread.quit()
-            self.worker_thread.wait()
-            self.worker_thread = None
+        provider_id = self.worker_thread.provider
+        self._release_batch_worker()
 
         self.completed_batch_tasks += 1
         self.progress_bar.setValue(self.completed_batch_tasks)
@@ -766,62 +758,10 @@ class MainWindow(QMainWindow):
         else:
             self.on_cancel_batch_clicked()
 
-    def _update_ui_language_button(self):
-        """Show the saved locale choice without loading additional catalogs."""
-        selected = i18n.get_saved_language() or "auto"
-        if selected.casefold() == "auto":
-            display_name = tr("settings.language.auto")
-        else:
-            normalized = selected.replace("_", "-").casefold()
-            display_name = next(
-                (
-                    name for code, name in i18n.available_languages()
-                    if code.replace("_", "-").casefold() == normalized
-                ),
-                selected,
-            )
-        # Keep the selector compact with the native name, while retaining the
-        # bilingual catalog label in its tooltip and in the menu itself.
-        native_name = display_name
-        if " (" in display_name and display_name.endswith(")"):
-            native_name = display_name.rsplit(" (", 1)[1][:-1]
-        button_text = f"🌐 {native_name}"
-        metrics = self.btn_ui_language.fontMetrics()
-        requested_width = metrics.horizontalAdvance(button_text) + 42
-        button_width = max(112, min(300, requested_width))
-        available_text_width = max(50, button_width - 42)
-        visible_name = metrics.elidedText(native_name, Qt.ElideRight, available_text_width)
-        self.btn_ui_language.setText(f"🌐 {visible_name}")
-        self.btn_ui_language.setFixedWidth(button_width)
-        self.btn_ui_language.setToolTip(display_name)
-
-    def _save_ui_language(self, code):
-        """Persist the interface locale; the active UI reloads on next launch."""
-        selected = i18n.get_saved_language() or "auto"
-        if selected.casefold() == code.casefold():
-            return
-        if not i18n.save_language(code):
-            QMessageBox.warning(
-                self,
-                i18n.tr("settings.language.save_error.title"),
-                i18n.tr("settings.language.save_error.body"),
-            )
-            return
-        self._update_ui_language_button()
-        if code != i18n.current_language():
-            QMessageBox.information(
-                self,
-                i18n.tr("settings.language.restart_required.title"),
-                i18n.tr("settings.language.restart_required.body"),
-            )
-
     def on_batch_page_error(self, path: str, error_msg: str):
         """Handles unhandled worker thread errors during batch translation."""
         self.translator_page.pending_language_pairs.pop(path, None)
-        if self.worker_thread:
-            self.worker_thread.quit()
-            self.worker_thread.wait()
-            self.worker_thread = None
+        self._release_batch_worker()
 
         # Immediate shutdown on Daily Quota exhaustion (RPD) to preserve remaining tasks
         if "DAILY_QUOTA" in error_msg:
@@ -983,23 +923,13 @@ class MainWindow(QMainWindow):
             return
         options = dialog.get_options()
 
-        if options["format"] == "pdf":
-            return
         output_path = options["output_path"]
         action = options.get("manga_cleaner_action", "export_txt")
-        saves_cleaner_txt = options["format"] != "manga_cleaner" or action in ("both", "export_txt")
-        if options["format"] != "manga_cleaner" or saves_cleaner_txt:
-            self.translator_page.remember_export_directory(options["export_directory"])
-        if saves_cleaner_txt and os.path.exists(output_path):
-            answer = QMessageBox.question(
-                self,
-                "Confirmar reemplazo",
-                f"El archivo ya existe:\n{output_path}\n\n¿Quieres reemplazarlo?",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
-            )
-            if answer != QMessageBox.Yes:
+        saves_file = options["format"] != "manga_cleaner" or action in ("both", "export_txt")
+        if saves_file:
+            if not self._confirm_export_overwrite(output_path):
                 return
+            self.translator_page.remember_export_directory(options["export_directory"])
         if options["format"] == "manga_cleaner":
             self._export_manga_cleaner_script(
                 paths, options["series_title"], options["chapter"], output_path, action
@@ -1007,24 +937,18 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            if options["format"] == "docx":
-                from src.backend.exporting.word import write_docx
-                write_docx(
-                    output_path,
-                    document,
-                    options["content_mode"],
-                    options["include_subtext"],
-                    options["include_sfx_meaning"],
-                )
-            else:
-                text = render_plain_text(
-                    document,
-                    options["content_mode"],
-                    options["include_subtext"],
-                    options["include_sfx_meaning"],
-                )
-                with open(output_path, "w", encoding="utf-8-sig", newline="\n") as file:
-                    file.write(text)
+            renderer_args = (
+                document, options["content_mode"],
+                options["include_subtext"], options["include_sfx_meaning"],
+            )
+            with atomic_export_path(output_path) as temporary_path:
+                if options["format"] == "docx":
+                    from src.backend.exporting.word import write_docx
+                    write_docx(temporary_path, *renderer_args)
+                else:
+                    text = render_plain_text(*renderer_args)
+                    with open(temporary_path, "w", encoding="utf-8-sig", newline="\n") as file:
+                        file.write(text)
             QMessageBox.information(self, "Exportación completada", f"Se guardó el archivo:\n{output_path}")
         except ImportError as error:
             QMessageBox.critical(
@@ -1036,6 +960,24 @@ class MainWindow(QMainWindow):
             )
         except Exception as error:
             QMessageBox.critical(self, "Error al exportar", str(error))
+
+    def _confirm_export_overwrite(self, path):
+        if not os.path.exists(path):
+            return True
+        return QMessageBox.question(
+            self,
+            tr("export_dialog.title"),
+            f"{path}\n\n{tr('main.replace_existing_export')}",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        ) == QMessageBox.Yes
+
+    def _write_cleaner_export(self, output_path, script_text):
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+        with atomic_export_path(output_path) as temporary_path:
+            with open(temporary_path, "w", encoding="utf-8") as file:
+                file.write(script_text)
+        self._mark_cleaner_script_exported()
 
     def _export_manga_cleaner_script(self, paths, series_title, chapter, output_path, action="export_txt"):
         """Save and/or send the final Manga Cleaner-compatible script."""
@@ -1053,10 +995,7 @@ class MainWindow(QMainWindow):
                 self.translator_page.path_dialogues_map
             )
             if action in ("both", "export_txt"):
-                os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
-                with open(output_path, "w", encoding="utf-8") as file:
-                    file.write(script_text)
-                self._mark_cleaner_script_exported()
+                self._write_cleaner_export(output_path, script_text)
 
             if action in ("both", "send"):
                 delivered, error = self._send_script_to_cleaner(
@@ -1070,22 +1009,9 @@ class MainWindow(QMainWindow):
                         QMessageBox.Save | QMessageBox.Cancel,
                         QMessageBox.Save,
                     )
-                    if answer == QMessageBox.Save:
-                        if os.path.exists(output_path):
-                            replace_answer = QMessageBox.question(
-                                self,
-                                tr("main.cleaner_bridge_title"),
-                                f"{output_path}\n\n{tr('main.replace_existing_export')}",
-                                QMessageBox.Yes | QMessageBox.No,
-                                QMessageBox.No,
-                            )
-                            if replace_answer != QMessageBox.Yes:
-                                return
-                        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
-                        with open(output_path, "w", encoding="utf-8") as file:
-                            file.write(script_text)
+                    if answer == QMessageBox.Save and self._confirm_export_overwrite(output_path):
+                        self._write_cleaner_export(output_path, script_text)
                         self.translator_page.remember_export_directory(os.path.dirname(output_path))
-                        self._mark_cleaner_script_exported()
                         QMessageBox.information(
                             self, tr("main.export_complete"),
                             tr("main.cleaner_bridge_fallback_saved", path=output_path),
@@ -1163,31 +1089,40 @@ class MainWindow(QMainWindow):
     # --- PAGE NAVIGATION & ASSET SYNCHRONIZATION ---
     def on_open_folder(self):
         """Opens directory picker and initializes project assets."""
+        if self.is_batching or self._translation_worker_running():
+            return
         p = QFileDialog.getExistingDirectory(self, tr("main.select_folder"))
         if p:
+            try:
+                with os.scandir(p) as entries:
+                    image_names = [
+                        entry.name for entry in entries
+                        if entry.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+                        and entry.is_file()
+                    ]
+            except OSError as error:
+                QMessageBox.warning(self, tr("common.notice"), str(error))
+                return
+
             self.current_project_dir = p
+            self.current_img_path = None
             self.image_sessions.clear()
             self._image_cache_bytes = 0
             self.page_states.clear()
             self.file_list.clear()
-            self.translator_page.page_bubbles_data.clear()
-            self.translator_page.path_dialogues_map.clear()
-            self.translator_page.page_token_usage.clear()
-            self.translator_page.page_thinking_data.clear()
-            self.translator_page.page_language_pairs.clear()
-            self.translator_page.pending_language_pairs.clear()
-            self.translator_page.reset_extraction_data()
-            self.current_img_path = None
+            self.canvas.set_image(None)
+            self.translator_page.clear_project_data()
+            self._last_job_duration = None
+            self._request_status = "Ready"
+            self.refresh_usage_summary()
 
-            natural_key = lambda name: [int(s) if s.isdigit() else s.lower() for s in re.split(r"(\d+)", name)]
-            for f in sorted(os.listdir(p), key=natural_key):
-                if f.lower().endswith(('.jpg', '.jpeg', '.png', '.webp')):
-                    full_path = os.path.join(p, f)
-                    self.page_states[full_path] = PageState.UNMODIFIED
-                    self.file_list.add_file(full_path)
+            def natural_key(name):
+                return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
 
-            self.translator_page.populate_bubble_editor([])
-            self.translator_page.update_token_estimate()
+            for name in sorted(image_names, key=natural_key):
+                path = os.path.join(p, name)
+                self.page_states[path] = PageState.UNMODIFIED
+                self.file_list.add_file(path)
 
     def mark_current_modified(self):
         """Marks active page as modified when user manually changes dialogues."""
@@ -1259,23 +1194,18 @@ class MainWindow(QMainWindow):
     def keyPressEvent(self, event):
         """Activates hand drag mode while Spacebar is held down."""
         if event.key() == Qt.Key_Space and not event.isAutoRepeat():
-            self.is_space_moving = True
             self.canvas.setDragMode(QGraphicsView.ScrollHandDrag)
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event):
         """Restores normal canvas cursor upon Spacebar release."""
         if event.key() == Qt.Key_Space and not event.isAutoRepeat():
-            self.is_space_moving = False
             self.canvas.setDragMode(QGraphicsView.NoDrag)
         super().keyReleaseEvent(event)
 
     def _translation_worker_running(self) -> bool:
-        """Check both batch and single-page threads before allowing Qt teardown."""
-        batch_running = bool(self.worker_thread and self.worker_thread.isRunning())
-        single_worker = getattr(self.translator_page, "active_worker", None)
-        single_running = bool(single_worker and single_worker.isRunning())
-        return batch_running or single_running
+        """Keep the workspace alive until pending results reach their handlers."""
+        return self.worker_thread is not None or self.translator_page.active_worker is not None
 
     def _close_after_translation(self):
         """Poll until synchronous provider work has returned, then close safely."""
@@ -1291,12 +1221,60 @@ class MainWindow(QMainWindow):
             if not self._close_pending:
                 self._close_pending = True
                 if self.is_batching:
-                    # Stop dispatching queued pages; the active synchronous request
-                    # must finish naturally because QThread.quit() cannot interrupt it.
+                    # Stop dispatching queued pages and let the active request finish.
                     self.on_cancel_batch_clicked()
                 QTimer.singleShot(100, self._close_after_translation)
             return
         super().closeEvent(event)
+
+    def _update_ui_language_button(self):
+        """Show the saved locale choice without loading additional catalogs."""
+        selected = i18n.get_saved_language() or "auto"
+        if selected.casefold() == "auto":
+            display_name = tr("settings.language.auto")
+        else:
+            normalized = selected.replace("_", "-").casefold()
+            display_name = next(
+                (
+                    name for code, name in i18n.available_languages()
+                    if code.replace("_", "-").casefold() == normalized
+                ),
+                selected,
+            )
+        # Keep the selector compact with the native name, while retaining the
+        # bilingual catalog label in its tooltip and in the menu itself.
+        native_name = display_name
+        if " (" in display_name and display_name.endswith(")"):
+            native_name = display_name.rsplit(" (", 1)[1][:-1]
+        button_text = f"🌐 {native_name}"
+        metrics = self.btn_ui_language.fontMetrics()
+        requested_width = metrics.horizontalAdvance(button_text) + 42
+        button_width = max(112, min(300, requested_width))
+        available_text_width = max(50, button_width - 42)
+        visible_name = metrics.elidedText(native_name, Qt.ElideRight, available_text_width)
+        self.btn_ui_language.setText(f"🌐 {visible_name}")
+        self.btn_ui_language.setFixedWidth(button_width)
+        self.btn_ui_language.setToolTip(display_name)
+
+    def _save_ui_language(self, code):
+        """Persist the interface locale; the active UI reloads on next launch."""
+        selected = i18n.get_saved_language() or "auto"
+        if selected.casefold() == code.casefold():
+            return
+        if not i18n.save_language(code):
+            QMessageBox.warning(
+                self,
+                i18n.tr("settings.language.save_error.title"),
+                i18n.tr("settings.language.save_error.body"),
+            )
+            return
+        self._update_ui_language_button()
+        if code != i18n.current_language():
+            QMessageBox.information(
+                self,
+                i18n.tr("settings.language.restart_required.title"),
+                i18n.tr("settings.language.restart_required.body"),
+            )
 
     def refresh_usage_summary(self):
         """Refresh the colored provider summary and Gemini's compact quota status."""

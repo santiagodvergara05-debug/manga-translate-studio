@@ -55,3 +55,24 @@
 - Se completaron en los diez idiomas el tooltip de Claude, los ejemplos y la explicación del triángulo de advertencia y la confirmación al pausar un lote por un rechazo. El comprobador de catálogos vuelve a exigir esas claves para todos los idiomas.
 - Se añadió `widgets.state_extracted` para recuperar la etiqueta de una página extraída al detener un lote. Se eliminó `translator.est_tokens_1_450_text_330`, el texto inicial fijo del contador que ahora se calcula al abrir la aplicación.
 - Se actualizó el nombre R18/R19 (adulto) en Reglas y Ayuda. La sección de proveedores de Ayuda identifica a OpenRouter como disponible junto con Gemini y Ollama.
+
+## Formatos de exportación
+
+- **Exportar texto** ofrece TXT normal, TXT (Manga Cleaner) y Word (.docx). Se retiraron la opción deshabilitada de PDF, su aviso, la rama sin implementación del controlador y sus dos claves de localización en los diez idiomas.
+- Se retiró PDF del roadmap de la 1.7.2 y se actualizó la sección de exportación en Ayuda.
+
+## Ayuda sobre razonamiento y uso
+
+- Se explica en los diez idiomas que **RPD** significa *Requests per Day* (solicitudes por día). La nota de **Ver razonamiento** distingue los resúmenes de modelos propietarios del texto de razonamiento en bruto que pueden devolver algunos modelos abiertos cuando el proveedor lo permite.
+
+## AUDITORÍA DE CÓDIGO FUENTE
+
+- Se retiraron `ROADMAP_NEXT_VERSION_1.7.2.md` al cerrar la versión y `TECHNICAL_AUDIT_1.7.0.md` por corresponder a una versión anterior.
+- Se eliminaron un estado de desplazamiento que nunca se leía, imports sin uso y funciones sin llamadores para actualizar credenciales, sincronizar guiones en disco, consultar capacidades de OpenRouter, comprobar el catálogo de inglés y localizar etiquetas por identificador. Se retiró también el alias de inicialización de directorios y se actualizó la guía de localización para usar `tr()`. Los métodos del selector de idioma quedaron juntos y fuera del flujo de lotes.
+- La traducción individual y por lotes ejecuta una solicitud por hilo. Los controladores esperan a que termine y liberan el trabajador al recibir el resultado o el error. Reanudar un lote respeta la solicitud activa y cancelar conserva las páginas pendientes aunque se pulse el botón dos veces.
+- Los perfiles y catálogos se guardan juntos y se publican en memoria tras escribir el archivo. La migración recupera las listas antiguas de Ollama local y nube, omite perfiles malformados y conserva los contadores RPD con el bloqueo compartido. Configuración de API muestra el fallo de guardado y mantiene abierto el diálogo. Las preferencias de historial se escriben juntas.
+- Los errores de consulta de modelos vuelven al diálogo para rehabilitar sus controles, y el trabajador libera las credenciales de la consulta. Al limpiar la selección de Ollama se invalidan las capacidades de razonamiento pendientes. Un fallo al escribir el historial de uso permite conservar la traducción y actualizar el RPD de Gemini cuando su almacenamiento está disponible.
+- El RPD local de Gemini suma cada respuesta HTTP de `generateContent`, incluidos los errores y los reintentos que reciben respuesta. Los fallos de red sin respuesta y los errores locales quedan fuera del RPD. El historial de uso conserva el número de intentos.
+- Las exportaciones TXT, Word y Manga Cleaner escriben primero un archivo temporal y sustituyen el destino después de completar la escritura. El diálogo reutiliza la confirmación de reemplazo y selecciona **Original** cuando solo hay transcripción.
+- Importar otra carpeta y reiniciar comparten la limpieza de tarjetas, resultados, razonamiento y uso de tokens. Al importar se limpia el visor, se reinicia el estado mostrado y se omiten las carpetas con extensión de imagen. Las páginas extraídas conservan el icono de lista al restaurar su estado.
+- Se compilaron los 41 archivos Python y se validaron los diez catálogos. Las pruebas de Qt fuera de pantalla usaron respuestas de proveedores simuladas y archivos temporales para comprobar lotes, traducción individual, perfiles, RPD, exportaciones y cambios de proyecto.

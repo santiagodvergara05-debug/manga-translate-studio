@@ -126,8 +126,10 @@ class GeminiProvider(BaseAIProvider):
             TranslationResult: Standardized container holding status, parsed dialogues, and telemetry.
         """
         b64_img = self.encode_image(image_path)
-        request_count = 0
-        usage_info = {"prompt_tokens": 0, "output_tokens": 0, "total_tokens": 0, "request_count": 0}
+        usage_info = {
+            "prompt_tokens": 0, "output_tokens": 0, "total_tokens": 0,
+            "request_count": 0, "rpd_request_count": 0,
+        }
         max_retries = 2
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -164,12 +166,13 @@ class GeminiProvider(BaseAIProvider):
 
         for attempt in range(max_retries + 1):
             try:
-                request_count += 1
-                usage_info["request_count"] = request_count
+                usage_info["request_count"] += 1
                 res = post_json_with_audit(
                     requests.post, url, request_audit=request_audit, attempt=attempt + 1,
                     headers=headers, json=payload, timeout=90
                 )
+                # Count every HTTP response, including rejected or retried requests.
+                usage_info["rpd_request_count"] += 1
 
                 # Handle HTTP 429 (Rate limits vs Daily quota exhaustion)
                 if res.status_code == 429:
@@ -178,7 +181,8 @@ class GeminiProvider(BaseAIProvider):
                     if any(term in body_err for term in ("per day", "perday", "daily")):
                         raise DailyQuotaExceeded(
                             "Daily request limit exhausted for Gemini (RPD).",
-                            request_count=request_count,
+                            request_count=usage_info["request_count"],
+                            rpd_request_count=usage_info["rpd_request_count"],
                         )
                     
                     if attempt < max_retries:
@@ -203,7 +207,7 @@ class GeminiProvider(BaseAIProvider):
                         raw_error=res.text[:120]
                     )
 
-                # Client-side non-retryable errors
+                # HTTP rejections reported by the API still count toward the local RPD.
                 if res.status_code in (400, 401, 403, 404):
                     return TranslationResult(
                         status=ProviderStatus.ERROR,
@@ -220,13 +224,12 @@ class GeminiProvider(BaseAIProvider):
                 p_tok = meta.get("promptTokenCount", 0)
                 c_tok = meta.get("candidatesTokenCount", 0)
                 thought_tokens = meta.get("thoughtsTokenCount", 0)
-                usage_info = {
+                usage_info.update({
                     "prompt_tokens": p_tok,
                     "output_tokens": c_tok,
                     "thought_tokens": thought_tokens,
-                    "request_count": request_count,
                     "total_tokens": meta.get("totalTokenCount", p_tok + c_tok + thought_tokens),
-                }
+                })
                 if "cachedContentTokenCount" in meta:
                     usage_info["cache_tokens"] = meta.get("cachedContentTokenCount", 0)
 

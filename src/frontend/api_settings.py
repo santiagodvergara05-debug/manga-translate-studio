@@ -25,7 +25,7 @@ from src.backend.providers.gemini_provider import GeminiProvider
 from src.backend.usage_manager import UsageManager
 from src.frontend.non_maximizable_dialog import NonMaximizableDialog
 from src.frontend.widgets import WarningIndicator, provider_warning_notice
-from src.utils.i18n import get_user_setting, save_user_setting, tr
+from src.utils.i18n import get_user_setting, save_user_settings, tr
 
 
 class OllamaThinkingWorker(QThread):
@@ -53,15 +53,19 @@ class OllamaThinkingWorker(QThread):
 class APISettingsDialog(NonMaximizableDialog):
     """Edits the saved provider, API credentials, endpoint, and model."""
 
+    def _connection_request_running(self):
+        return any(
+            worker is not None and worker.isRunning()
+            for worker in (self.fetch_worker, self._ollama_thinking_worker)
+        )
+
     def reject(self):
-        if ((self.fetch_worker is not None and self.fetch_worker.isRunning())
-                or (self._ollama_thinking_worker is not None and self._ollama_thinking_worker.isRunning())):
+        if self._connection_request_running():
             return
         super().reject()
 
     def closeEvent(self, event):
-        if ((self.fetch_worker is not None and self.fetch_worker.isRunning())
-                or (self._ollama_thinking_worker is not None and self._ollama_thinking_worker.isRunning())):
+        if self._connection_request_running():
             event.ignore()
             return
         super().closeEvent(event)
@@ -297,19 +301,18 @@ class APISettingsDialog(NonMaximizableDialog):
         """Load only thinking controls reported by the selected Ollama model."""
         if self._loading or self._provider_id() != "ollama":
             return
-        model = self._selected_model_text.strip()
-        self.ollama_thinking_combo.clear()
-        if not model:
-            self.ollama_thinking_combo.setEnabled(False)
-            return
-        provider_id, endpoint, token = self._connection_values()
         self._ollama_thinking_request_id += 1
         request_id = self._ollama_thinking_request_id
+        model = self._selected_model_text.strip()
+        self.ollama_thinking_combo.clear()
+        self.ollama_thinking_combo.setEnabled(False)
+        if not model:
+            return
         worker = self._ollama_thinking_worker
         if worker is not None and worker.isRunning():
             # Its result will be discarded as stale; retry after its thread exits.
             return
-        self.ollama_thinking_combo.setEnabled(False)
+        _, endpoint, token = self._connection_values()
         self._ollama_thinking_worker = OllamaThinkingWorker(request_id, endpoint, model, token)
         self._ollama_thinking_worker.result_ready.connect(self._on_ollama_thinking_capabilities)
         self._ollama_thinking_worker.start()
@@ -321,7 +324,6 @@ class APISettingsDialog(NonMaximizableDialog):
         if self._provider_id() != "ollama":
             return
         values = capabilities.get("values", []) if isinstance(capabilities, dict) else []
-        default = capabilities.get("default") if isinstance(capabilities, dict) else None
         profile = self._profiles.get(self._selected_profile_id(), {})
         creds = profile.get("credentials", {})
         draft = self._drafts.get(self._selected_profile_id(), {})
@@ -667,18 +669,18 @@ class APISettingsDialog(NonMaximizableDialog):
         self.rpd_status_label.setText(text)
         self.rpd_status_label.setStyleSheet(f"color: {color}; font-weight: bold;")
 
-    def _save_gemini_rpd_fields(self):
+    def _save_gemini_rpd_fields(self) -> bool:
         """Persist the editable daily request limit and count for this profile/model."""
         if self._loading or self._provider_id() != "gemini":
-            return
+            return True
         profile_id = self._selected_profile_id()
         model = self._selected_model_text.strip()
         if not profile_id or not model:
-            return
+            return True
         limit_edited = self.rpd_limit_input.isModified()
         used_edited = self.rpd_used_input.isModified()
         if not (limit_edited or used_edited):
-            return
+            return True
         try:
             state = self.usage_manager.set_gemini_rpd(
                 profile_id,
@@ -689,10 +691,11 @@ class APISettingsDialog(NonMaximizableDialog):
         except (ValueError, OSError) as error:
             self.rpd_status_label.setText(tr("api_settings.could_not_save_rpd_values_error", error=error))
             self.rpd_status_label.setStyleSheet("color: #ff5252; font-weight: bold;")
-            return
+            return False
         self.rpd_limit_input.setText(str(state["limit"]))
         self.rpd_used_input.setText(str(state["used"]))
         self._refresh_rpd_status()
+        return True
 
     def _provider_changed(self, *_):
         if self._loaded_provider:
@@ -800,7 +803,7 @@ class APISettingsDialog(NonMaximizableDialog):
         self.status_label.setStyleSheet("color: #d0d0d0;")
         self._pending_connection = (provider_id, key_or_url, is_lan)
         self.fetch_worker = FetchModelsWorker(provider_id, key_or_url, token)
-        self.fetch_worker.finished.connect(self._on_models_loaded)
+        self.fetch_worker.models_loaded.connect(self._on_models_loaded)
         self.fetch_worker.start()
 
     def _on_models_loaded(self, success: bool, models: list, message: str):
@@ -890,27 +893,31 @@ class APISettingsDialog(NonMaximizableDialog):
         if not getattr(provider, "is_available", True):
             self._show_error(tr("api_settings.provider_unavailable", provider=provider.display_name))
             return
-        self._save_gemini_rpd_fields()
         profile_id = self._selected_profile_id()
+        if not profile_id or not str(self._profiles.get(profile_id, {}).get("name", "")).strip():
+            self._show_error(tr("api_settings.enter_connection_profile_name"))
+            return
+        if not self._save_gemini_rpd_fields():
+            return
         self._capture_draft(profile_id)
         for saved_id, values in self._drafts.items():
             if saved_id in self._profiles:
                 self._profiles[saved_id]["credentials"] = values
-        if not profile_id or not str(self._profiles.get(profile_id, {}).get("name", "")).strip():
-            self._show_error(tr("api_settings.enter_connection_profile_name"))
-            return
         try:
-            self.credential_manager.save_model_catalogs(self._model_catalogs)
-            self.credential_manager.save_connection_profiles(self._profiles, profile_id)
+            self.credential_manager.save_connection_profiles(
+                self._profiles, profile_id, self._model_catalogs,
+            )
         except (ValueError, OSError) as error:
             self._show_error(str(error))
             return
         full_history = self.request_logging_checkbox.isChecked()
-        settings_saved = save_user_setting("api_request_logging", full_history)
-        settings_saved = save_user_setting("api_request_full_history", full_history) and settings_saved
         # Keep legacy preferences aligned for older builds sharing this settings file.
-        settings_saved = save_user_setting("api_request_log_request_events", full_history) and settings_saved
-        settings_saved = save_user_setting("api_request_log_content", full_history) and settings_saved
+        settings_saved = save_user_settings({
+            "api_request_logging": full_history,
+            "api_request_full_history": full_history,
+            "api_request_log_request_events": full_history,
+            "api_request_log_content": full_history,
+        })
         if not settings_saved:
             self._show_error(tr("api_settings.request_history_save_failed"))
             return

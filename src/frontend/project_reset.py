@@ -35,26 +35,11 @@ class ProjectResetController:
         mw = main_window
 
         translator = getattr(mw, "translator_page", None)
-        workers = (
-            getattr(mw, "worker_thread", None),
-            getattr(translator, "active_worker", None),
-        )
-        worker_active = False
-        for worker in workers:
-            if worker is None:
-                continue
-            try:
-                worker_active = worker_active or worker.isRunning()
-            except RuntimeError:
-                # Qt may delete a finished QThread while Python still has a stale
-                # wrapper reference. Ignore that stale reference only.
-                continue
-
         # Do not clear objects still in use by an inference worker.
         if (
-            worker_active
-            or getattr(mw, "is_batching", False)
-            or getattr(mw, "_job_started_at", None) is not None
+            mw._translation_worker_running()
+            or mw.is_batching
+            or mw._job_started_at is not None
         ):
             QMessageBox.warning(
                 mw,
@@ -116,6 +101,8 @@ class ProjectResetController:
             mw.batch_queue.clear()
         if hasattr(mw, "failed_batch_tasks"):
             mw.failed_batch_tasks.clear()
+        mw._batch_previous_states.clear()
+        mw._cancelled_pending_paths.clear()
 
         mw.is_batching = False
         mw.is_paused = False
@@ -148,37 +135,17 @@ class ProjectResetController:
                 canvas.blockSignals(False)
 
         # Release worker references if lingering
-        mw.worker = None
         mw.worker_thread = None
 
         # Reset translation workspace data and dialogue cards
         if translator is not None:
             translator.active_worker = None
-            translator.path_dialogues_map.clear()
-            translator.page_bubbles_data.clear()
-            if hasattr(translator, "reset_extraction_data"):
-                translator.reset_extraction_data()
-            if hasattr(translator, "page_language_pairs"):
-                translator.page_language_pairs.clear()
-            if hasattr(translator, "pending_language_pairs"):
-                translator.pending_language_pairs.clear()
-            if hasattr(translator, "page_token_usage"):
-                translator.page_token_usage.clear()
-
-            if hasattr(translator, "populate_bubble_editor"):
-                translator.populate_bubble_editor([])
-
-            if hasattr(translator, "lbl_api_status"):
-                translator.lbl_api_status.clear()
-                translator.lbl_api_status.setVisible(False)
+            translator.clear_project_data()
 
             if hasattr(translator, "set_locked"):
                 translator.set_locked(False)
             if hasattr(translator, "set_page_audit_blocked"):
                 translator.set_page_audit_blocked(False)
-
-            if hasattr(translator, "update_token_estimate"):
-                translator.update_token_estimate()
 
         # Reset batch action buttons and progress indicator
         if hasattr(mw, "progress_bar"):

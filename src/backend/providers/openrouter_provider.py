@@ -147,19 +147,6 @@ class OpenRouterProvider(BaseAIProvider):
             "reasoning": self._clean_reasoning_metadata(metadata.get("reasoning")),
         }
 
-    def model_supports_reasoning(self, model: str) -> bool:
-        metadata = self.get_model_metadata(model)
-        parameters = metadata.get("supported_parameters") or []
-        return bool(
-            {"reasoning", "reasoning_effort"}.intersection(parameters)
-            or metadata.get("reasoning")
-        )
-
-    def model_supports_reasoning_summary(self, model: str) -> bool:
-        """Whether this model can return an explicit reasoning text field."""
-        parameters = self.get_model_metadata(model).get("supported_parameters") or []
-        return bool({"reasoning", "reasoning_effort", "include_reasoning"}.intersection(parameters))
-
     def model_requires_reasoning(self, model: str) -> bool:
         reasoning = self.get_model_metadata(model).get("reasoning") or {}
         if not isinstance(reasoning, dict):

@@ -8,10 +8,9 @@ from PySide6.QtCore import Signal, QThread
 from src.utils.logger import logger
 
 from src.backend.providers.base_provider import (
-    BaseAIProvider, 
-    TranslationResult, 
-    ProviderStatus, 
-    DailyQuotaExceeded
+    BaseAIProvider,
+    DailyQuotaExceeded,
+    TranslationResult,
 )
 from src.backend.providers.gemini_provider import GeminiProvider
 from src.backend.providers.ollama_provider import OllamaProvider
@@ -231,13 +230,16 @@ class AIClientManager:
             if request_audit is not None:
                 request_audit.record_completion(result.status.name, usage=result.usage)
         except DailyQuotaExceeded as exc:
+            usage = {"request_count": exc.request_count}
+            if exc.rpd_request_count is not None:
+                usage["rpd_request_count"] = exc.rpd_request_count
             if request_audit is not None:
                 request_audit.record_completion(
-                    "QUOTA_EXHAUSTED", usage={"request_count": exc.request_count},
+                    "QUOTA_EXHAUSTED", usage=usage,
                     error_type=type(exc).__name__,
                 )
             UsageManager().record_usage(
-                provider, model, {"request_count": exc.request_count},
+                provider, model, usage,
                 connection_profile_id=connection_profile_id,
             )
             raise
@@ -259,7 +261,7 @@ class AIClientManager:
 
 
 class FetchModelsWorker(QThread):
-    finished = Signal(bool, list, str)
+    models_loaded = Signal(bool, list, str)
 
     def __init__(self, provider: str, key_or_url: str, auth_token: str = ""):
         super().__init__()
@@ -268,14 +270,21 @@ class FetchModelsWorker(QThread):
         self.auth_token = auth_token
 
     def run(self):
-        success, models, msg = AIClientManager.test_and_fetch_models(
-            self.provider, self.key_or_url, self.auth_token
-        )
-        self.finished.emit(success, models, msg)
+        try:
+            success, models, message = AIClientManager.test_and_fetch_models(
+                self.provider, self.key_or_url, self.auth_token
+            )
+        except Exception as error:
+            logger.warning("[AI_WORKER] Model lookup failed (%s).", type(error).__name__)
+            success, models, message = False, [], ""
+        finally:
+            self.key_or_url = ""
+            self.auth_token = ""
+        self.models_loaded.emit(success, models, message)
 
 
 class MultimodalTranslationWorker(QThread):
-    finished = Signal(str, object)  # Emits (image_path, TranslationResult)
+    result_ready = Signal(str, object)  # Emits (image_path, TranslationResult)
     error = Signal(str, str)
     request_started = Signal()
 
@@ -331,7 +340,7 @@ class MultimodalTranslationWorker(QThread):
                 response_mode=self.response_mode,
                 request_started_callback=self.request_started.emit,
             )
-            self.finished.emit(self.image_path, result)
+            self.result_ready.emit(self.image_path, result)
         except DailyQuotaExceeded as dqe:
             self.error.emit(self.image_path, f"DAILY_QUOTA: {str(dqe)}")
         except Exception as e:

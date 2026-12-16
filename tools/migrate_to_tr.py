@@ -87,7 +87,7 @@ def add_import(src):
 
 
 def has_tr_import(tree):
-    """True if the module already does `from src.utils.i18n import ... tr ...` (tr_label does not count)."""
+    """Return whether the module already imports `tr` from `src.utils.i18n`."""
     for n in tree.body:
         if isinstance(n, ast.ImportFrom) and n.module == "src.utils.i18n":
             if any(al.name == "tr" and al.asname in (None, "tr") for al in n.names):
@@ -219,7 +219,7 @@ def main():
     for rel, ln, why, text in skipped:
         reasons[why].append((rel, ln, text))
     explain = {
-        "ID_AND_LABEL": "Visible label AND internal id. Use tr_label(id) for the button; keep the id.",
+        "ID_AND_LABEL": "Keep the internal ID and use a separate tr() key for the visible label.",
         "COMBO_VALUE_USED_AS_LOGIC": "Combo item whose currentText() drives logic. Switch to addItem(label, id) + currentData().",
         "TEXT_USED_IN_LOGIC": "The same text is compared / used as a dict key somewhere. Check before translating.",
         "IMPORT_TIME": "Evaluated at import/class level; tr() would run before i18n.init(). Move it into __init__/a method.",

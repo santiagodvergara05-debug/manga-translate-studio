@@ -20,12 +20,10 @@ from src.utils.config import Config
 from src.utils.paths import Paths
 from src.utils.logger import logger
 from src.backend.prompt_manager import PromptManager, get_active_user_rules, get_subtext_priority
-from src.backend.translation_script import TranslationScriptEngine
 from src.backend.credential_manager import CredentialManager
 from src.backend.providers.base_provider import ProviderStatus, TranslationResult
 from src.frontend.thinking_viewer import ThinkingViewerDialog
 from src.backend.ai_client import MultimodalTranslationWorker, AIClientManager
-from src.backend.providers.gemini_provider import GeminiProvider
 from src.frontend.api_settings import APISettingsDialog
 from src.backend.languages import (
     get_source_display_names, 
@@ -471,7 +469,6 @@ class TranslatorPanel(QWidget):
         self.path_dialogues_map = {}
         self.current_bubbles_widgets = []
         self.active_worker = None
-        self.fetch_worker = None
         self.page_bubbles_data = {}
         self.page_token_usage = {}
         self.page_thinking_data = {}
@@ -654,12 +651,20 @@ class TranslatorPanel(QWidget):
         """Store one extraction result in the active page session."""
         self.page_extraction_data[image_path] = result.bubbles or []
 
-    def reset_extraction_data(self):
-        """Clear in-memory extraction results for the active image project."""
+    def clear_project_data(self):
+        """Discard page data when the workspace is reset or a new project is opened."""
+        self.path_dialogues_map.clear()
+        self.page_bubbles_data.clear()
         self.page_extraction_data.clear()
         self.page_thinking_data.clear()
-        if hasattr(self, "btn_see_thinking"):
-            self.btn_see_thinking.setVisible(False)
+        self.page_language_pairs.clear()
+        self.pending_language_pairs.clear()
+        self.page_token_usage.clear()
+        self.btn_see_thinking.hide()
+        self.populate_bubble_editor([])
+        self.lbl_api_status.clear()
+        self.lbl_api_status.hide()
+        self.update_token_estimate()
 
     def get_active_api_config(self) -> dict:
         """Returns the selected provider and its saved connection details."""
@@ -1199,6 +1204,8 @@ class TranslatorPanel(QWidget):
 
     def translate_current_page(self):
         """Dispatches an asynchronous single-page multimodal translation request."""
+        if self.active_worker is not None:
+            return
         if not self.mw.current_img_path or not os.path.exists(self.mw.current_img_path):
             QMessageBox.warning(self, tr("common.notice"), tr("translator.select_a_page_in_the_left"))
             return
@@ -1240,14 +1247,22 @@ class TranslatorPanel(QWidget):
             request_pacing=api_config["request_pacing"],
             response_mode=self.response_mode,
         )
-        self.active_worker.finished.connect(self._on_translation_success)
+        self.active_worker.result_ready.connect(self._on_translation_success)
         self.active_worker.error.connect(self._on_translation_failed)
         if hasattr(self.mw, "_on_request_started"):
             self.active_worker.request_started.connect(self.mw._on_request_started)
         self.active_worker.start()
 
+    def _release_translation_worker(self):
+        worker = self.active_worker
+        if worker is not None:
+            worker.wait()
+            worker.deleteLater()
+            self.active_worker = None
+
     def _on_translation_success(self, path: str, result: TranslationResult):
         """Processes successful inference output, updates item status, and renders editor cards."""
+        self._release_translation_worker()
         self.set_locked(False)
         if hasattr(self.mw, "_finish_timed_job"):
             self.mw._finish_timed_job("Complete")
@@ -1338,6 +1353,7 @@ class TranslatorPanel(QWidget):
 
     def _on_translation_failed(self, path: str, error_msg: str):
         """Handles unhandled worker thread exceptions."""
+        self._release_translation_worker()
         self.set_locked(False)
         if hasattr(self.mw, "_finish_timed_job"):
             self.mw._finish_timed_job("Failed")
