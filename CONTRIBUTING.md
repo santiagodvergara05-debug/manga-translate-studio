@@ -69,7 +69,7 @@ Provider usage metrics are stored separately from optional request/response logg
 
 - Retain no more than the newest 5,000 records. Store timestamp, provider, saved profile ID, model, request-attempt count, and reported input/output tokens. Include thinking/cache token fields only when reported by the provider.
 - Do not calculate, store, or display monetary costs. Do not add price tables, pricing metadata, price import/export, or estimated-cost fields.
-- Keep Gemini RPD counters in `cache/gemini_rpd.json`. When migrating from the legacy `cache/pricing_tables.json`, preserve `rpd_tracking` before removing that file; discard price rows.
+- Store Gemini RPD under `gemini_rpd` in `cache/api_config.json`, keyed by profile ID and model. Use the credential manager to update the meter so configuration writes preserve current usage. Reset daily usage at Pacific midnight and retain the configured limit.
 - Preserve existing usage rows up to the cap while removing legacy cost fields. Keep clearing the usage history separate from clearing Gemini RPD counters.
 
 ## Add an AI provider
@@ -85,6 +85,19 @@ Gemini, Ollama, and OpenRouter have implementations. OpenAI, xAI, Anthropic, and
 7. Report token, cache, request, and thinking usage only when the provider returns those values. Do not infer cached tokens or turn missing usage into confirmed measurements.
 8. Register the provider in `PROVIDERS` in `src/backend/ai_client.py`. Keep requests in the existing worker/request path, use bounded timeouts and provider-appropriate retries, and preserve shared pacing and system/user prompt separation.
 9. Verify model discovery, local/cloud modes if supported, real vision responses, empty output, transient failures, quota handling, usage parsing, and profile save/reload. Document setup and limitations in the PR.
+
+## Add a status box that hides when empty
+
+1. Define the condition that makes the box useful. Use the current provider, workflow, or effective settings as the source of truth. Initialize the box hidden and update it when the relevant state changes.
+2. Add the box as its own widget in the parent layout. In the header, give the status card the stretch and let the new box take only the width its visible content needs. Keep `retainSizeWhenHidden` disabled and avoid adding a separate spacer for the box so the layout reclaims its width when hidden.
+3. For a group of icons, follow `RuleIndicators.set_options()` in `src/frontend/widgets.py`. Toggle each icon with `setVisible()` and hide the entire box when no icons apply. Give each icon a localized tooltip and accessible name.
+4. Check the layout with the box visible and hidden, with other status boxes present, and after switching providers or workflows. Confirm that stale content disappears and the reclaimed space goes back to the surrounding layout.
+
+### Show a warning message
+
+Reuse `WarningIndicator` in `src/frontend/widgets.py` for messages shown with the warning triangle. Call `set_notice(reason, message)` with a stable reason ID and localized tooltip. A new reason starts a one-minute pulse. Updating the message for the same reason preserves the timer. Call `set_notice(None)` to hide the box and stop its timers. Use `animate=False` when the indicator should start steady.
+
+Resolve shared provider notices in `provider_warning_notice()` so the API dialog and header use the same message. Keep provider rules and translated text outside the indicator. Put the message in the locale catalogs and follow [TRANSLATION.md](TRANSLATION.md).
 
 ## Provider-returned thinking summaries
 

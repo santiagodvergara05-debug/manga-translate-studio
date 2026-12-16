@@ -134,21 +134,20 @@ class AIClientManager:
 
     @staticmethod
     def estimate_tokens(prompt: str, image_path: str = None) -> tuple[int, int, int]:
-        text_tokens = max(1, int(len(prompt) / 3.6))
+        """Estimate input locally. Providers tokenize text and images differently."""
+        text_tokens = max(1, int(len(prompt) / 3.6)) if prompt else 0
         image_tokens = 0
 
         if image_path and os.path.exists(image_path):
             try:
                 with Image.open(image_path) as img:
-                    w, h = img.size
+                    w, h = BaseAIProvider.image_payload_size(*img.size)
                     tiles_w = max(1, (w + 511) // 512)
                     tiles_h = max(1, (h + 511) // 512)
                     total_tiles = min(tiles_w * tiles_h, 4)
                     image_tokens = 258 + (total_tiles * 280)
-            except Exception:
-                image_tokens = 1120
-        else:
-            image_tokens = 1120
+            except (OSError, ValueError, Image.DecompressionBombError):
+                pass
 
         total = text_tokens + image_tokens
         return total, text_tokens, image_tokens

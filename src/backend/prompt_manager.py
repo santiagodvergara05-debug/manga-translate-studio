@@ -1,6 +1,7 @@
 import os
 import json
 import copy
+import re
 from src.utils.paths import Paths
 from src.utils.logger import logger
 from src.backend.languages import is_asian_source, get_sfx_rule_for_target
@@ -28,23 +29,27 @@ RULES
 5. Variants (formal, aggressive, natural): fill one only if it differs meaningfully from "direct"; otherwise use "". Never fill them for SFX.
 6. "subtext": one short sentence only when the tone is not obvious; otherwise "". Never name a character in subtext unless an explicit name label is visible on the page.
 7. If the page has no translatable text, return {"bubbles": []}.
-8. Follow the USER RULES below for tone, pronouns, glossary and lore.
-9. Write every translation as a single clean line. Never insert line breaks (\n), even if the original text is split across several lines inside the bubble.
-10. Continuity punctuation: if a sentence is split across bubbles or page boundaries, follow the target language's punctuation and capitalization conventions. Do not add a terminal period to a clearly incomplete fragment; make the continuing fragment read naturally with it.
+8. Write every translation as a single clean line. Never insert line breaks (\n), even if the original text is split across several lines inside the bubble.
+9. Continuity punctuation: if a sentence is split across bubbles or page boundaries, follow the target language's punctuation and capitalization conventions. Do not add a terminal period to a clearly incomplete fragment; make the continuing fragment read naturally with it.
 """
 
 DEFAULT_USER_RULES = ""
+USER_RULES_INSTRUCTION = (
+    "10. If provided, follow USER RULES for translation style, tone, pronouns, glossary, and story context."
+)
 DEFAULT_EXTRACTION_OPTIONS = {
     "vertical_text": False,
     "sfx": True,
     "sfx_meaning": False,
     "deduplicate_sfx": False,
-    "sfx_english_equivalent": True,
+    "sfx_english_equivalent": False,
     "narration": True,
     "outside": True,
     "variants": True,
     "subtext": True,
     "subtext_user": False,
+    "subtext_priority": "",
+    "user_rules_enabled": False,
     "r19_mode": False,
 }
 DEFAULT_TRANSLATION_OPTIONS = copy.deepcopy(DEFAULT_EXTRACTION_OPTIONS)
@@ -54,6 +59,25 @@ DEFAULT_TEXT_EXTRACTION_OPTIONS = {
     "deduplicate_sfx": False,
     "narration": True,
 }
+
+
+def get_subtext_priority(options: dict) -> str:
+    """Return the priority only when both subtext options are active."""
+    text = options.get("subtext_priority")
+    if options.get("subtext") and options.get("subtext_user") and isinstance(text, str):
+        return text.strip()
+    return ""
+
+
+def get_active_user_rules(options: dict, user_rules: str) -> str:
+    """Return the rules text that will be included in the translation prompt."""
+    return user_rules.strip() if options.get("user_rules_enabled") else ""
+
+
+def _read_option(value, default):
+    if isinstance(default, str):
+        return value.strip() if isinstance(value, str) else default
+    return bool(value)
 
 
 class PromptManager:
@@ -133,7 +157,7 @@ class PromptManager:
                 if "translation" in loaded or "extraction" in loaded:
                     for name in translation:
                         if name in loaded.get("translation", {}):
-                            translation[name] = bool(loaded["translation"][name])
+                            translation[name] = _read_option(loaded["translation"][name], translation[name])
                     for name in extraction:
                         if name in loaded.get("extraction", {}):
                             extraction[name] = bool(loaded["extraction"][name])
@@ -141,7 +165,7 @@ class PromptManager:
                     # Old installs used one flat dictionary for both workflows.
                     for name in translation:
                         if name in loaded:
-                            translation[name] = bool(loaded[name])
+                            translation[name] = _read_option(loaded[name], translation[name])
                     for name in extraction:
                         if name in loaded:
                             extraction[name] = bool(loaded[name])
@@ -171,7 +195,7 @@ class PromptManager:
             target = copy.deepcopy(DEFAULT_TRANSLATION_OPTIONS)
             for name in target:
                 if name in options:
-                    target[name] = bool(options[name])
+                    target[name] = _read_option(options[name], target[name])
             self.translation_options = target
             self.options = self.translation_options
         try:
@@ -186,7 +210,10 @@ class PromptManager:
         except Exception as e:
             logger.error(f"[PROMPT_MANAGER] Error saving prompt options: {e}")
 
-    def _build_options_block(self, enabled_types: list[str], options: dict) -> str:
+    def _build_options_block(
+        self, enabled_types: list[str], options: dict, *, english_to_spanish: bool,
+        subtext_priority: str,
+    ) -> str:
         """Builds explicit instructions that take precedence over the technical rules."""
         lines = [
             "[ACTIVE EXTRACTION OPTIONS — these choices override conflicting instructions above]",
@@ -200,32 +227,29 @@ class PromptManager:
             lines.append("- Ignore floating text outside speech bubbles and narration boxes; do not return it.")
         if not options["variants"]:
             lines.append("- Return only the direct translation. Do not generate formal, aggressive, or natural variants.")
-        if not options["subtext"]:
-            lines.append("- Do not generate subtext or tone notes.")
-        elif options.get("subtext_user", False):
-            lines.extend([
-                "",
-                "[USER-PRIORITIZED SUBTEXT]",
-                '- In USER RULES, look for a "SUBTEXT PRIORITY" heading or a clearly equivalent heading that identifies the desired focus for the subtext note.',
-                "- Use the instructions under that heading to guide the existing subtext field; do not treat unrelated USER RULES as a subtext priority.",
-                '- Keep using the existing "subtext" field; do not add another field or alter the JSON schema.',
-                "- If no clearly matching heading or section exists, follow core rule 6 for subtext.",
-            ])
+        if subtext_priority:
+            lines.extend(["", "[SUBTEXT USER]", subtext_priority])
         if options.get("r19_mode", False):
             lines.extend([
                 "",
-                "[R19 MODE — CONTEXTUAL VOCALIZATION LOCALIZATION]",
-                "- Use the full artwork and surrounding narrative context to distinguish laughter from breathing, sighs, effort, pain, surprise, or other vocalizations.",
-                "- In clearly intimate scenes, do not turn a breathy vocalization into laughter only because its source spelling contains H or HA.",
-                "- Preserve the exact visible lettering in original. In direct, render the vocalization naturally according to the selected target language's conventions, preserving its length and punctuation where practical.",
-                "- Apply this only to spoken vocalizations; continue to classify and translate sound-effect lettering according to the SFX rules. If context is ambiguous, do not invent laughter.",
+                "[R18/R19 MODE (ADULT CONTENT) — CONTEXTUAL VOCALIZATION LOCALIZATION]",
+                "- Use the artwork and nearby dialogue to distinguish laughter from breathing, sighing, effort, pain, or surprise. Spelling and repetition alone are insufficient evidence of laughter.",
+                '- Preserve the exact visible lettering in "original". Render the vocalization naturally in "direct" and any translation variants, following the selected target language. Preserve its length and punctuation where practical.',
+                "- If the context is ambiguous, preserve that ambiguity. Apply this guidance to spoken vocalizations and use the existing SFX rules for sound effects.",
             ])
+            if english_to_spanish:
+                lines.append(
+                    '- For English to Spanish, use "ja" only when the scene supports laughter. '
+                    'When "ah", "ha", or "hah" represents breathing or a sigh, use a natural '
+                    'Spanish rendering such as "ah…" where appropriate.'
+                )
         if options["sfx"] and options.get("sfx_meaning", False):
+            focus = " Follow any USER RULES preferences for its focus." if options["user_rules_enabled"] else ""
             lines.extend([
                 "",
                 "[SFX MEANING OPTION]",
                 '- For each entity with type "sfx", include an "sfx_meaning" field with a concise explanation of what the sound conveys in context.',
-                "- Write the explanation in the selected target language. It is a semantic gloss, not another onomatopoeia or a replacement for direct.",
+                f"- Write a semantic gloss in the target language.{focus} Keep the sound-effect translation in direct.",
                 '- If the meaning is unclear, use an empty string. Do not add "sfx_meaning" to entities of other types.',
             ])
         if options["sfx"] and options.get("deduplicate_sfx", False):
@@ -233,6 +257,33 @@ class PromptManager:
                 "- For SFX only, if identical visible lettering repeats on this page, return its first occurrence only; keep all other entities unchanged."
             )
         return "\n".join(lines)
+
+    def _build_core_rules(
+        self, *, subtext_enabled: bool, subtext_priority: str, user_rules_enabled: bool
+    ) -> str:
+        rules = self.core_rules
+        # Normalize the former numbering in cached core rules without rewriting the file.
+        legacy_rule = "8. Follow the USER RULES below for tone, pronouns, glossary and lore."
+        if legacy_rule in rules.splitlines():
+            rules = "\n".join(line for line in rules.splitlines() if line != legacy_rule)
+            rules = re.sub(r"^9\.(?= Write every translation)", "8.", rules, flags=re.MULTILINE)
+            rules = re.sub(r"^10\.(?= Continuity punctuation)", "9.", rules, flags=re.MULTILINE)
+        rule = None
+        if not subtext_enabled:
+            rule = "6. Omit subtext and tone notes."
+        elif subtext_priority:
+            rule = (
+                '6. "subtext": Write at most one short note following [SUBTEXT USER]. '
+                'Base it on the page and use "" if no relevant insight is supported. '
+                "Name a character only if an explicit name label is visible on the page."
+            )
+        if rule is not None:
+            rules, count = re.subn(r"^6\.[^\n]*", lambda _: rule, rules, count=1, flags=re.MULTILINE)
+            if not count:
+                rules = f"{rules.rstrip()}\n\n{rule}"
+        if user_rules_enabled:
+            rules = f"{rules.rstrip()}\n{USER_RULES_INSTRUCTION}"
+        return rules
 
     def build_full_prompt(
         self,
@@ -336,18 +387,31 @@ class PromptManager:
                 '"sfx_meaning"; omit this field from all other entity types.'
             )
 
-        parts = [self.core_rules]
+        subtext_priority = get_subtext_priority(active_options)
+        parts = [self._build_core_rules(
+            subtext_enabled=active_options["subtext"], subtext_priority=subtext_priority,
+            user_rules_enabled=active_options["user_rules_enabled"],
+        )]
         if sfx_rule:
             parts.append(sfx_rule)
         parts.append(medium_block)
         if vertical_text_block:
             parts.append(vertical_text_block)
         parts.append(lang_block)
-        active_user_rules = self.user_rules if user_rules is None else user_rules
-        if active_user_rules.strip():
-            parts.append(f"# USER RULES\n{active_user_rules.strip()}")
+        active_user_rules = get_active_user_rules(
+            active_options, self.user_rules if user_rules is None else user_rules
+        )
+        if active_user_rules:
+            parts.append(f"# USER RULES\n{active_user_rules}")
         parts.append(schema_block)
-        parts.append(self._build_options_block(enabled_types, active_options))
+        source_name = src_lang.split("(", 1)[0].strip().casefold()
+        target_name = tgt_lang.split("(", 1)[0].strip().casefold()
+        parts.append(self._build_options_block(
+            enabled_types,
+            active_options,
+            english_to_spanish=source_name in {"english", "en"} and target_name in {"spanish", "es"},
+            subtext_priority=subtext_priority,
+        ))
 
         return "\n\n".join(parts)
 

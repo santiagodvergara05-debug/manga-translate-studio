@@ -1,5 +1,9 @@
 from PySide6.QtCore import QUrl
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QTabWidget, QTextEdit, QTextBrowser, QPushButton
+from PySide6.QtWidgets import (
+    QDialog, QHBoxLayout, QLabel, QPushButton, QTabWidget, QTextBrowser,
+    QTextEdit, QVBoxLayout, QWidget,
+)
+from src.frontend.widgets import WarningIndicator
 from src.utils.config import Config
 from src.utils.i18n import tr
 from src.utils.paths import Paths
@@ -52,12 +56,38 @@ class HelpSystem(QDialog):
         # ==========================================
         # TAB 4: VISUAL STATUS CODES & ICONS
         # ==========================================
-        tab_status = QTextEdit()
-        tab_status.setReadOnly(True)
-        tab_status.document().setBaseUrl(QUrl.fromLocalFile(Paths.ASSETS + "/"))
-        tab_status.setHtml(
-            tr("help.tab_status_html")
-        )
+        tab_status = QWidget()
+        status_layout = QVBoxLayout(tab_status)
+        status_layout.setContentsMargins(0, 0, 0, 0)
+        status_text = QTextEdit()
+        status_text.setReadOnly(True)
+        status_text.document().setBaseUrl(QUrl.fromLocalFile(Paths.ASSETS + "/"))
+        status_text.setHtml(tr("help.tab_status_html"))
+        status_layout.addWidget(status_text, 1)
+
+        examples = QHBoxLayout()
+        blinking_notice = WarningIndicator()
+        steady_notice = WarningIndicator()
+        examples.addWidget(blinking_notice)
+        examples.addWidget(QLabel(tr("help.warning_blinking_example")))
+        examples.addSpacing(12)
+        examples.addWidget(steady_notice)
+        examples.addWidget(QLabel(tr("help.warning_steady_example")))
+        examples.addStretch()
+        status_layout.addLayout(examples)
+        explanation = tr("help.warning_indicator_explanation")
+        description = QLabel(explanation)
+        description.setWordWrap(True)
+        status_layout.addWidget(description)
+        steady_notice.set_notice("help_steady", explanation, animate=False)
+
+        def update_warning_example(_index):
+            if tabs.currentWidget() is tab_status:
+                blinking_notice.set_notice("help_blinking", explanation)
+            else:
+                blinking_notice.set_notice(None)
+
+        tabs.currentChanged.connect(update_warning_example)
 
         # ==========================================
         # TAB 5: SCRIPT ENGINE & FILE STRUCTURE

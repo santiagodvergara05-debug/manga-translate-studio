@@ -1,6 +1,8 @@
 import os
 import json
 import copy
+import tempfile
+import threading
 from uuid import uuid4
 from src.utils.paths import Paths
 from src.utils.logger import logger
@@ -26,6 +28,9 @@ class CredentialManager:
     Manages persistent session credentials, provider configuration, 
     and serialization for api_config.json.
     """
+
+    _config_lock = threading.RLock()
+    _gemini_rpd_key = "gemini_rpd"
 
     def __init__(self):
         self.config_path = os.path.join(Paths.CACHE, "api_config.json")
@@ -246,8 +251,8 @@ class CredentialManager:
             return copy.deepcopy(self.default_config)
 
         try:
-            with open(self.config_path, "r", encoding="utf-8") as f:
-                loaded = json.load(f)
+            with self._config_lock:
+                loaded = self._read_config(self.config_path)
 
             # Start with complete default configuration template
             merged = copy.deepcopy(self.default_config)
@@ -266,16 +271,65 @@ class CredentialManager:
             payload (dict, optional): Dictionary containing updated settings.
         """
         try:
-            if payload:
-                _deep_merge(payload, self.data)
-
-            # Ensure cache parent folder exists before writing
-            os.makedirs(os.path.dirname(self.config_path), exist_ok=True)
-
-            with open(self.config_path, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, indent=2)
+            with self._config_lock:
+                if payload:
+                    _deep_merge(payload, self.data)
+                current = self._read_config(self.config_path)
+                # Usage writes can arrive after this settings snapshot was loaded.
+                self.data.pop(self._gemini_rpd_key, None)
+                if self._gemini_rpd_key in current:
+                    self.data[self._gemini_rpd_key] = current[self._gemini_rpd_key]
+                self._write_config(self.config_path, self.data)
         except Exception as e:
             logger.error(f"[CREDENTIAL_MANAGER] Failed to write config to {self.config_path}: {e}")
+
+    @staticmethod
+    def _read_config(path: str) -> dict:
+        try:
+            with open(path, encoding="utf-8") as stream:
+                data = json.load(stream)
+        except FileNotFoundError:
+            return {}
+        if not isinstance(data, dict):
+            raise ValueError("API configuration must be a JSON object.")
+        return data
+
+    @staticmethod
+    def _write_config(path: str, data: dict):
+        folder = os.path.dirname(path)
+        os.makedirs(folder, exist_ok=True)
+        fd, temporary_path = tempfile.mkstemp(prefix="mts_api_", suffix=".tmp", dir=folder)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(data, stream, indent=2)
+            os.replace(temporary_path, path)
+        finally:
+            if os.path.exists(temporary_path):
+                os.remove(temporary_path)
+
+    @classmethod
+    def access_gemini_rpd(cls, profile_id: str, model: str, update=None) -> dict:
+        """Read or update one counter without writing a stale settings snapshot."""
+        path = os.path.join(Paths.CACHE, "api_config.json")
+        with cls._config_lock:
+            config = cls._read_config(path)
+            tracking = config.get(cls._gemini_rpd_key)
+            if not isinstance(tracking, dict):
+                tracking = {}
+            profile_id = profile_id or "legacy"
+            models = tracking.get(profile_id)
+            if not isinstance(models, dict):
+                models = {}
+            state = models.get(model)
+            if not isinstance(state, dict):
+                state = {}
+            if update is not None:
+                state = update(state)
+                models[model] = state
+                tracking[profile_id] = models
+                config[cls._gemini_rpd_key] = tracking
+                cls._write_config(path, config)
+            return state
 
     def get_provider_credentials(self, provider_name: str) -> dict:
         """

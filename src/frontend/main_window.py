@@ -26,7 +26,7 @@ from PySide6.QtCore import Qt, QTimer, QThread
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtNetwork import QLocalSocket
 
-from src.frontend.widgets import FileListWidget
+from src.frontend.widgets import FileListWidget, RuleIndicators, WarningIndicator, provider_warning_notice
 from src.frontend.canvas import MangaCanvas
 from src.frontend.help_system import HelpSystem
 from src.utils.config import Config
@@ -263,6 +263,10 @@ class MainWindow(QMainWindow):
 
         nav_status.addWidget(self.pacing_card)
         nav_status.addWidget(self.header_info_card, 1)
+        self.rule_indicators = RuleIndicators()
+        nav_status.addWidget(self.rule_indicators)
+        self.provider_warning = WarningIndicator()
+        nav_status.addWidget(self.provider_warning)
         nav_status.addWidget(self.lbl_rpd_status)
 
         nav_lay.addLayout(nav_actions)
@@ -659,6 +663,7 @@ class MainWindow(QMainWindow):
 
     def on_batch_page_finished(self, path: str, result: TranslationResult):
         """Processes background inference results and transitions page state."""
+        provider_id = getattr(self.worker, "provider", None)
         # Gracefully release background thread handle
         if self.worker_thread:
             self.worker_thread.quit()
@@ -736,8 +741,30 @@ class MainWindow(QMainWindow):
         self.refresh_usage_summary()
         if self.stop_requested:
             self.finalize_batch_translate()
+        elif provider_id == "anthropic" and status == ProviderStatus.SAFETY_BLOCKED and self.batch_queue:
+            self._confirm_batch_after_claude_refusal()
         else:
             self._schedule_next()
+
+    def _confirm_batch_after_claude_refusal(self):
+        """Hold unsent pages until the user decides whether to continue."""
+        self.is_paused = True
+        self.btn_batch.setText(tr("main.resume_batch"))
+        choice = QMessageBox.question(
+            self,
+            tr("translator.content_blocked_by_llm_provider"),
+            tr("main.batch_claude_refusal_continue", count=len(self.batch_queue)),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if not self.is_batching or self.stop_requested:
+            return
+        if choice == QMessageBox.StandardButton.Yes:
+            self.is_paused = False
+            self.btn_batch.setText(tr("main.pause_batch"))
+            self._schedule_next()
+        else:
+            self.on_cancel_batch_clicked()
 
     def _update_ui_language_button(self):
         """Show the saved locale choice without loading additional catalogs."""
@@ -1160,6 +1187,7 @@ class MainWindow(QMainWindow):
                     self.file_list.add_file(full_path)
 
             self.translator_page.populate_bubble_editor([])
+            self.translator_page.update_token_estimate()
 
     def mark_current_modified(self):
         """Marks active page as modified when user manually changes dialogues."""
@@ -1276,9 +1304,11 @@ class MainWindow(QMainWindow):
             return
         config = self.translator_page.get_active_api_config()
         provider = config["provider_id"]
+        provider_name = config.get("provider_name") or provider.title()
         model = config["model"]
         thinking = str(config.get("thinking_level", "")).strip().lower()
         if provider == "ollama":
+            provider_name = "Ollama (Local)" if config["is_lan"] else "Ollama (Cloud)"
             thinking_available = True
             ollama_thinking = config.get("ollama_thinking")
             if ollama_thinking is None:
@@ -1313,7 +1343,7 @@ class MainWindow(QMainWindow):
                 tr(f"main.thinking_{thinking}") if thinking_available
                 else tr("main.thinking_not_available")
             )
-        provider_label = html.escape(str(config.get("provider_name") or provider.title()))
+        provider_label = html.escape(str(provider_name))
         model_label = html.escape(str(model or tr("main.no_model_selected")))
         thinking_label = html.escape(thinking_label)
         thinking_color = "#00d4ff" if thinking_available else "#ff5252"
@@ -1332,6 +1362,7 @@ class MainWindow(QMainWindow):
             tr("main.request_pacing_upper_provider_model_and", upper=config['request_pacing'].upper())
         )
         self.lbl_rpd_status.setVisible(provider == "gemini" and bool(model))
+        self.provider_warning.set_notice(*provider_warning_notice(provider))
         if provider == "gemini" and model:
             state = self.usage_manager.get_gemini_rpd(config["connection_profile_id"], model)
             self._refresh_gemini_rpd_status(state["limit"], state["used"])

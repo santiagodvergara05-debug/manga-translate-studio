@@ -3,17 +3,18 @@
 import os
 
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QHBoxLayout,
+    QButtonGroup, QCheckBox, QDialogButtonBox, QGroupBox, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QRadioButton, QVBoxLayout, QWidget,
     QMessageBox, QFileDialog,
 )
 
 from src.backend.translation_script import TranslationScriptEngine
+from src.frontend.non_maximizable_dialog import NonMaximizableDialog
 from src.utils.config import Config
 from src.utils.i18n import tr
 
 
-class ExportDialog(QDialog):
+class ExportDialog(NonMaximizableDialog):
     """Choose export settings using the active project name and chapter metadata."""
 
     def __init__(

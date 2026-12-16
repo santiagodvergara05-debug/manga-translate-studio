@@ -8,6 +8,7 @@ from enum import Enum, auto
 from PIL import Image
 
 VALID_TYPES = {"bubble", "narration", "sfx", "outside"}
+DEFAULT_IMAGE_WIDTH = 1100
 IGNORE_PATTERNS = re.compile(
     r"kakao\s*webtoon|tapas|webtoon\s*studio|scanlation|discord|https?://|www\.",
     re.IGNORECASE
@@ -80,16 +81,23 @@ class BaseAIProvider(ABC):
         pass
 
     @staticmethod
-    def encode_image(image_path: str, target_w: int = 1100, quality: int = 85) -> str:
+    def image_payload_size(
+        width: int, height: int, target_w: int = DEFAULT_IMAGE_WIDTH
+    ) -> tuple[int, int]:
+        """Return the dimensions used by the JPEG encoder."""
+        if width <= target_w:
+            return width, height
+        return target_w, max(1, int(height * (target_w / width)))
+
+    @staticmethod
+    def encode_image(image_path: str, target_w: int = DEFAULT_IMAGE_WIDTH, quality: int = 85) -> str:
         """Scales image in memory and encodes it to a base64 JPEG string."""
         with Image.open(image_path) as img:
             if img.mode in ("RGBA", "P"):
                 img = img.convert("RGB")
-            w, h = img.size
-            if w > target_w:
-                ratio = target_w / float(w)
-                target_h = int(h * ratio)
-                img = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
+            payload_size = BaseAIProvider.image_payload_size(*img.size, target_w=target_w)
+            if payload_size != img.size:
+                img = img.resize(payload_size, Image.Resampling.LANCZOS)
             buffered = BytesIO()
             img.save(buffered, format="JPEG", quality=quality)
             return base64.b64encode(buffered.getvalue()).decode("utf-8")

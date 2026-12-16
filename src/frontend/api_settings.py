@@ -3,7 +3,6 @@
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QFormLayout,
     QGroupBox,
@@ -24,6 +23,8 @@ from src.backend.ai_client import AIClientManager, FetchModelsWorker
 from src.backend.credential_manager import CredentialManager
 from src.backend.providers.gemini_provider import GeminiProvider
 from src.backend.usage_manager import UsageManager
+from src.frontend.non_maximizable_dialog import NonMaximizableDialog
+from src.frontend.widgets import WarningIndicator, provider_warning_notice
 from src.utils.i18n import get_user_setting, save_user_setting, tr
 
 
@@ -49,7 +50,7 @@ class OllamaThinkingWorker(QThread):
             self.result_ready.emit(self.request_id, {"values": [], "default": None}, type(error).__name__)
 
 
-class APISettingsDialog(QDialog):
+class APISettingsDialog(NonMaximizableDialog):
     """Edits the saved provider, API credentials, endpoint, and model."""
 
     def reject(self):
@@ -101,7 +102,11 @@ class APISettingsDialog(QDialog):
             if not getattr(provider, "is_available", True):
                 display_name = f"{display_name} (Unavailable)"
             self.provider_combo.addItem(display_name, provider_id)
-        form.addRow(tr("common.provider"), self.provider_combo)
+        provider_row = QHBoxLayout()
+        provider_row.addWidget(self.provider_combo, 1)
+        self.provider_warning = WarningIndicator()
+        provider_row.addWidget(self.provider_warning)
+        form.addRow(tr("common.provider"), provider_row)
 
         self.lan_mode = QCheckBox(tr("api_settings.use_local_ollama_localhost"))
         form.addRow(tr("api_settings.connection"), self.lan_mode)
@@ -589,6 +594,8 @@ class APISettingsDialog(QDialog):
                 )
             self.rpd_container.setVisible(provider_id == "gemini")
             self.rpd_row_label.setVisible(provider_id == "gemini")
+            self.rpd_status_label.setVisible(provider_id == "gemini")
+            self.provider_warning.set_notice(*provider_warning_notice(provider_id))
             self._loaded_lan_mode = is_lan
             self._loaded_profile_id = self._selected_profile_id()
             self.primary_input.setEnabled(provider_available and not is_lan)
@@ -662,23 +669,29 @@ class APISettingsDialog(QDialog):
 
     def _save_gemini_rpd_fields(self):
         """Persist the editable daily request limit and count for this profile/model."""
-        if self._provider_id() != "gemini":
+        if self._loading or self._provider_id() != "gemini":
             return
         profile_id = self._selected_profile_id()
         model = self._selected_model_text.strip()
         if not profile_id or not model:
             return
+        limit_edited = self.rpd_limit_input.isModified()
+        used_edited = self.rpd_used_input.isModified()
+        if not (limit_edited or used_edited):
+            return
         try:
-            self.usage_manager.set_gemini_rpd(
+            state = self.usage_manager.set_gemini_rpd(
                 profile_id,
                 model,
-                int(self.rpd_limit_input.text().strip() or 0),
-                int(self.rpd_used_input.text().strip() or 0),
+                int(self.rpd_limit_input.text().strip() or 0) if limit_edited else None,
+                int(self.rpd_used_input.text().strip() or 0) if used_edited else None,
             )
         except (ValueError, OSError) as error:
             self.rpd_status_label.setText(tr("api_settings.could_not_save_rpd_values_error", error=error))
             self.rpd_status_label.setStyleSheet("color: #ff5252; font-weight: bold;")
             return
+        self.rpd_limit_input.setText(str(state["limit"]))
+        self.rpd_used_input.setText(str(state["used"]))
         self._refresh_rpd_status()
 
     def _provider_changed(self, *_):

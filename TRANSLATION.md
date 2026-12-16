@@ -53,20 +53,22 @@ The table uses these fields:
 
 | Language | Localization credits | Human audit | Catalog status | Localization version |
 |---|---|---|---|---|
-| English (`en`) | Project source catalog | N/A — source language | Included; source catalog | 1.7.0 |
-| Spanish (`es`) | Google Gemini (LLM-assisted) | Yes — audited, corrected, and refined by the maintainer, `santiagodvergara05-debug` | Included; structurally verified | 1.7.0 |
-| Portuguese (Brazil) (`pt-BR`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
-| French (`fr`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
-| Chinese, Simplified (`zh-CN`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
-| Chinese, Traditional (`zh-TW`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
-| Korean (`ko`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
-| Japanese (`ja`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
-| Indonesian (`id`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
-| Arabic (`ar`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.0 |
+| English (`en`) | Project source catalog | N/A — source language | Included; source catalog | 1.7.2 |
+| Spanish (`es`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | 1.7.2 audited by maintainer | Included; structurally verified | 1.7.2 |
+| Portuguese (Brazil) (`pt-BR`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.2 |
+| French (`fr`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.2 |
+| Chinese, Simplified (`zh-CN`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.2 |
+| Chinese, Traditional (`zh-TW`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.2 |
+| Korean (`ko`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.2 |
+| Japanese (`ja`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.2 |
+| Indonesian (`id`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.2 |
+| Arabic (`ar`) | Google Gemini; OpenAI Codex (LLM-assisted updates) | No — requires human review | Included; structurally verified | 1.7.2 |
 
 The non-English credits above record the LLM-assisted localization workflow for these catalogs. Update credits and audit status if the actual contribution or review history differs.
 
-## Localization version: 1.7.0
+## Localization version: 1.7.2
+
+The 1.7.2 audit completed the warning and batch-refusal messages in all catalogs, filled the missing extracted-page label, and removed the unused initial token estimate. The release checker verified all 349 source keys and refreshed catalog approvals. The new wording still requires in-context human review.
 
 `locales/en.json` defines the keys and English source values. When a new application version adds keys, contributors should add each key to the translated catalogs. An English value may be used temporarily for a new key so the catalog stays complete; update the localization version after the catalog text has been updated for that source version. Structural approval is recorded separately in the catalog status and must be refreshed before release.
 

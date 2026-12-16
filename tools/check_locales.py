@@ -66,11 +66,9 @@ def catalog_keys(data):
 
 def missing_or_empty_keys(data, ref):
     """Return source keys absent from or blank in a target catalog."""
-    target_keys = catalog_keys(data)
-    source_keys = catalog_keys(ref)
     return sorted(
-        key for key in source_keys
-        if key not in data or not isinstance(data.get(key), str) or not data[key].strip()
+        key for key in catalog_keys(ref)
+        if not isinstance(data.get(key), str) or not data[key].strip()
     )
 
 

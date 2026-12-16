@@ -8,6 +8,7 @@ import tempfile
 import threading
 from datetime import date, datetime, timedelta, timezone
 
+from src.backend.credential_manager import CredentialManager
 from src.utils.paths import Paths
 
 
@@ -26,12 +27,7 @@ class UsageManager:
 
     def __init__(self):
         self.history_path = os.path.join(Paths.CACHE, "usage_history.json")
-        self.rpd_path = os.path.join(Paths.CACHE, "gemini_rpd.json")
-        self._legacy_tables_path = os.path.join(Paths.CACHE, "pricing_tables.json")
-        # UI refreshes query the same files repeatedly. Keep parsed JSON in memory
-        # and reload only when another operation changes the file on disk.
         self._json_cache: dict[str, tuple[tuple[int, int], object]] = {}
-        self._migrate_legacy_tables()
 
     def _read_cached_json(self, path: str, default):
         """Read JSON once per on-disk version, using mtime and size for invalidation."""
@@ -61,42 +57,16 @@ class UsageManager:
             if os.path.exists(temporary_path):
                 os.remove(temporary_path)
 
-    def _migrate_legacy_tables(self):
-        """Keep Gemini RPD settings, then remove the obsolete price-table JSON."""
-        if not os.path.isfile(self._legacy_tables_path):
-            return
-        try:
-            with open(self._legacy_tables_path, "r", encoding="utf-8") as stream:
-                legacy = json.load(stream)
-            if not isinstance(legacy, dict):
-                return
-            if not os.path.exists(self.rpd_path):
-                tracking = legacy.get("rpd_tracking", {})
-                if isinstance(tracking, dict):
-                    self._atomic_json_write(self.rpd_path, {"version": 1, "profiles": tracking})
-            os.remove(self._legacy_tables_path)
-        except (OSError, json.JSONDecodeError):
-            # Preserve an unreadable legacy file rather than risk losing RPD data.
-            return
-
-    def load_rpd_tracking(self) -> dict:
-        data = self._read_cached_json(self.rpd_path, {})
-        profiles = data.get("profiles", {}) if isinstance(data, dict) else {}
-        return profiles if isinstance(profiles, dict) else {}
-
-    def save_rpd_tracking(self, profiles: dict):
-        with self._lock:
-            self._atomic_json_write(self.rpd_path, {"version": 1, "profiles": profiles})
-            self._json_cache.pop(self.rpd_path, None)
-
     def get_gemini_rpd(self, connection_profile_id: str, model: str) -> dict:
         """Return the configured daily cap and current manual/app usage for this connection/model."""
-        today = self.pacific_today().isoformat()
-        profiles = self.load_rpd_tracking()
-        profile = profiles.get(connection_profile_id or "legacy", {}) if isinstance(profiles, dict) else {}
-        state = profile.get(model, {}) if isinstance(profile, dict) else {}
-        if not isinstance(state, dict):
+        try:
+            state = CredentialManager.access_gemini_rpd(connection_profile_id, model)
+        except (OSError, ValueError):
             state = {}
+        return self._current_rpd(state)
+
+    def _current_rpd(self, state: dict) -> dict:
+        today = self.pacific_today().isoformat()
         return {
             "limit": self._nonnegative_int(state.get("limit")),
             "used": self._nonnegative_int(state.get("used")) if state.get("date") == today else 0,
@@ -110,33 +80,32 @@ class UsageManager:
         except (TypeError, ValueError):
             return 0
 
-    def set_gemini_rpd(self, connection_profile_id: str, model: str, limit: int, used: int):
-        limit = int(limit)
-        used = int(used)
-        if limit < 0 or used < 0:
+    def set_gemini_rpd(
+        self, connection_profile_id: str, model: str, limit: int | None, used: int | None
+    ):
+        if any(value is not None and value < 0 for value in (limit, used)):
             raise ValueError("RPD values cannot be negative.")
-        with self._lock:
-            profiles = self.load_rpd_tracking()
-            profile = profiles.setdefault(connection_profile_id or "legacy", {})
-            profile[model] = {"limit": limit, "used": used, "date": self.pacific_today().isoformat()}
-            self.save_rpd_tracking(profiles)
+
+        def update(state):
+            current = self._current_rpd(state)
+            if limit is not None:
+                current["limit"] = limit
+            if used is not None:
+                current["used"] = used
+            return current
+
+        return CredentialManager.access_gemini_rpd(connection_profile_id, model, update)
 
     def _increment_gemini_rpd_locked(self, connection_profile_id: str, model: str, requests: int):
         if requests <= 0 or not model:
             return
-        today = self.pacific_today().isoformat()
-        profiles = self.load_rpd_tracking()
-        profile = profiles.setdefault(connection_profile_id or "legacy", {})
-        state = profile.get(model, {})
-        if not isinstance(state, dict):
-            state = {}
-        used = self._nonnegative_int(state.get("used")) if state.get("date") == today else 0
-        profile[model] = {
-            "limit": self._nonnegative_int(state.get("limit")),
-            "used": used + requests,
-            "date": today,
-        }
-        self.save_rpd_tracking(profiles)
+
+        def increment(state):
+            current = self._current_rpd(state)
+            current["used"] += requests
+            return current
+
+        CredentialManager.access_gemini_rpd(connection_profile_id, model, increment)
 
     def record_usage(self, provider: str, model: str, usage: dict, connection_profile_id: str = "") -> None:
         usage = usage or {}

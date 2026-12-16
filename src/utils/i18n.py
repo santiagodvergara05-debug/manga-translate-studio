@@ -12,8 +12,8 @@ Usage
 -----
     from src.utils.i18n import tr
 
-    QPushButton(tr("common.cancel"))
-    QLabel(tr("usage.request_count", count=12))
+    QPushButton(tr("export_dialog.cancel"))
+    QLabel(tr("translator.extraction_page_processed", count=12))
 
 Rules
 -----
@@ -431,7 +431,7 @@ def _format(text, kwargs):
 
 
 def tr(key, **kwargs):
-    """Translate `key`; use English only during recovery, then the key itself."""
+    """Translate a key, using the configured fallback when available."""
     text = _state["catalog"].get(key)
     if text is None:
         text = _state["fallback"].get(key)
